@@ -1,66 +1,19 @@
-import { useState } from "react";
-import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, Bot, BrainCircuit, Check, ChevronDown, CircleHelp, Clock3, Command, ExternalLink, Gauge, Layers3, Menu, MessageCircle, Plus, Radio, Send, Settings2, ShieldCheck, Sparkles, Zap } from "lucide-react";
+// Update this page (the content is just a fallback if you fail to update the page)
 
-type Agent = { name: string; role: string; state: string; icon: typeof Bot; color: string; detail: string };
-const initialAgents: Agent[] = [
-  { name: "Atlas", role: "Manager · Cloudflare", state: "ONLINE", icon: Bot, color: "mint", detail: "Routing work across 3 specialists" },
-  { name: "Scout", role: "Market scanner", state: "SCANNING", icon: Radio, color: "blue", detail: "Watching 18 pools · 2 chains" },
-  { name: "Quants", role: "Arbitrage analyst", state: "ANALYZING", icon: BrainCircuit, color: "purple", detail: "Evaluating 4 candidate routes" },
-  { name: "Executor", role: "Trade execution", state: "STANDBY", icon: Zap, color: "amber", detail: "Simulation required before live" },
-];
-const opportunities = [
-  { pair: "WETH / USDC", chain: "BASE", route: "Aerodrome → Uniswap v3", spread: "+0.82%", net: "$18.42", confidence: 92, color: "base" },
-  { pair: "SOL / BONK", chain: "SOLANA", route: "Orca → Raydium", spread: "+0.64%", net: "$12.08", confidence: 86, color: "sol" },
-  { pair: "WETH / cbETH", chain: "BASE", route: "Uniswap v3 → Aerodrome", spread: "+0.39%", net: "$7.16", confidence: 74, color: "base" },
-];
+import { MadeWithDyad } from "@/components/made-with-dyad";
 
-export default function Index() {
-  const [agents, setAgents] = useState(initialAgents);
-  const [chat, setChat] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
-  const [token, setToken] = useState("");
-  const [tokens, setTokens] = useState(["USDC", "BONK", "JTO"]);
-  const [activeTab, setActiveTab] = useState("All routes");
-  const [notice, setNotice] = useState("");
-  const [simulated, setSimulated] = useState(false);
-
-  const announce = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(""), 2800); };
-  const sendMessage = () => {
-    if (!chat.trim()) return;
-    setMessages((prev) => [...prev, chat.trim()]);
-    setChat("");
-    window.setTimeout(() => setMessages((prev) => [...prev, "I’ve queued that for the team. Live agent routing will be available when Cloudflare Workers are connected."]), 350);
-  };
-  const runSimulation = () => {
-    setSimulated(true);
-    setAgents((prev) => prev.map((agent) => agent.name === "Executor" ? { ...agent, state: "SIMULATING", detail: "Testing best route · no funds at risk" } : agent));
-    announce("Simulation complete · projected net +$18.42 · no transaction submitted");
-    window.setTimeout(() => setAgents((prev) => prev.map((agent) => agent.name === "Executor" ? { ...agent, state: "STANDBY", detail: "Simulation required before live" } : agent)), 4500);
-  };
-  const filtered = opportunities.filter((item) => activeTab === "All routes" || item.chain === activeTab.toUpperCase());
-
-  return <div className="desk-shell">
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-mark"><Layers3 size={19}/><Zap size={12} className="brand-bolt"/></div><div><b>flashedge</b><span>TRADING DESK</span></div><button className="mobile-menu"><Menu size={18}/></button></div>
-      <div className="workspace"><div className="workspace-avatar">F</div><div><b>Personal workspace</b><span>Free tier</span></div><ChevronDown size={14}/></div>
-      <div className="nav-label">WORKSPACE</div><button className="nav-item selected"><Gauge size={16}/> Overview <span className="nav-dot"/></button><button className="nav-item" onClick={() => announce("Opportunity monitor is active below.")}><Activity size={16}/> Opportunities <span className="nav-count">04</span></button><button className="nav-item" onClick={() => announce("Trade history will appear after the first completed trade.")}><Clock3 size={16}/> Trade history</button>
-      <div className="nav-label agents-label">YOUR AGENTS <button onClick={() => announce("Agent settings are managed by Atlas.")}><Settings2 size={13}/></button></div>
-      {agents.map((agent) => <button key={agent.name} className="agent-nav" onClick={() => announce(`${agent.name}: ${agent.detail}`)}><span className={`agent-icon ${agent.color}`}><agent.icon size={15}/></span><span className="agent-nav-copy"><b>{agent.name}</b><small>{agent.role}</small></span><i className={`status-dot ${agent.state === "STANDBY" ? "idle" : ""}`}/></button>)}
-      <div className="side-bottom"><div className="cloudflare-card"><div className="cloudflare-title"><span className="cloudflare-dot"/> CLOUDFLARE WORKERS <span className="disconnected">NOT CONNECTED</span></div><p>Connect your Workers to activate autonomous agents.</p><button onClick={() => announce("Cloudflare credentials can be added in workspace settings.")}>Connect workers <ArrowRight size={13}/></button></div><button className="nav-item bottom-link"><CircleHelp size={16}/> Help & learning</button><div className="profile"><div className="profile-avatar">JD</div><div><b>Jordan Davis</b><span>Personal account</span></div><ChevronDown size={14}/></div></div>
-    </aside>
-    <main className="main-area">
-      <header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>Overview</b></div><div className="top-actions"><div className="live-pill"><i/> PAPER MODE</div><button className="top-icon" onClick={() => announce("Notifications are all caught up.")}><Activity size={16}/><i/></button><button className="top-icon" onClick={() => announce("Workspace settings")}><Settings2 size={17}/></button><button className="user-mini">JD</button></div></header>
-      <div className="content-wrap">
-        <section className="welcome-row"><div><div className="eyebrow"><Sparkles size={13}/> YOUR ARBITRAGE COMMAND CENTER</div><h1>Good morning, Jordan <span>✳</span></h1><p>Your agents are watching the markets. Here’s what they found.</p></div><button className="date-pill"><span className="live-dot"/> Market live <span className="divider"/> <span className="muted">Updated just now</span></button></section>
-        <section className="stats-grid"><div className="stat-card"><div className="stat-label">PAPER P&amp;L <span className="info">?</span></div><div className="stat-value">$284<span>.62</span></div><div className="stat-foot"><span className="positive"><ArrowUpRight size={14}/> 12.8%</span><span>vs. last 7 days</span><div className="sparkline"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div></div></div><div className="stat-card"><div className="stat-label">OPPORTUNITIES <span className="stat-icon mint-icon"><Activity size={14}/></span></div><div className="stat-value">04</div><div className="stat-foot"><span className="positive">2 high confidence</span><span>across both chains</span></div></div><div className="stat-card"><div className="stat-label">AGENT UPTIME <span className="stat-icon blue-icon"><Bot size={14}/></span></div><div className="stat-value">99<span className="small-decimal">.8%</span></div><div className="stat-foot"><span className="positive"><i className="mini-dot"/> All systems normal</span><span>last 24 hours</span></div></div><div className="stat-card"><div className="stat-label">AVG. NET EDGE <span className="stat-icon gold-icon"><Zap size={14}/></span></div><div className="stat-value">0<span className="small-decimal">.61%</span></div><div className="stat-foot"><span className="neutral">After fees &amp; gas</span><span>last 7 days</span></div></div></section>
-        <section className="section-heading"><div><div className="section-title"><h2>Opportunity feed</h2><span className="live-label"><i/> LIVE SCANNING</span></div><p>Routes ranked by estimated net profit after flashloan fees, swap fees &amp; gas.</p></div><button className="outline-button" onClick={() => announce("Scanner refreshed · 4 routes evaluated.")}><Activity size={14}/> Refresh scan</button></section>
-        <section className="opportunity-card"><div className="table-toolbar"><div className="tabs">{["All routes", "Base", "Solana"].map((tab) => <button key={tab} className={activeTab === tab ? "tab active" : "tab"} onClick={() => setActiveTab(tab)}>{tab}</button>)}</div><div className="scan-meta"><span className="pulse-dot"/> Next scan in <b>00:12</b><span className="meta-sep"/> <button onClick={() => announce("Showing routes with net profit above zero.")}>Filters <Settings2 size={13}/></button></div></div><div className="table-head"><span>PAIR / CHAIN</span><span>ROUTE</span><span>GROSS SPREAD</span><span>EST. NET PROFIT <span className="info">?</span></span><span>CONFIDENCE</span><span/></div>{filtered.map((row) => <div className="op-row" key={row.pair}><div className="pair-cell"><div className={`chain-symbol ${row.color}`}>{row.color === "base" ? "◈" : "◎"}</div><div><b>{row.pair}</b><span>{row.chain === "BASE" ? "BASE MAINNET" : "SOLANA MAINNET"}</span></div></div><div className="route-cell">{row.route}<ArrowRight size={12}/></div><div className="spread">{row.spread}</div><div className="net-profit">{row.net}<small>after estimated costs</small></div><div className="confidence"><div className="confidence-track"><i style={{width:`${row.confidence}%`}}/></div><b>{row.confidence}%</b></div><button className="inspect-button" onClick={() => announce(`${row.pair}: $${row.net.slice(1)} projected net after fees. Simulation required.`)}>Inspect <ArrowRight size={13}/></button></div>)}{filtered.length === 0 && <div className="empty-row">No routes on this chain right now.</div>}<div className="table-footer"><span><span className="live-dot"/> Scanner monitoring <b>18 pools</b> across 2 chains</span><button onClick={() => announce("Full opportunity list loaded.")}>View all opportunities <ArrowRight size={13}/></button></div></section>
-        <section className="lower-grid"><div className="panel agents-panel"><div className="panel-heading"><div><h2>Agent activity</h2><p>Your autonomous team at a glance</p></div><button className="dots-button" onClick={() => announce("Agent settings")}>···</button></div><div className="agent-list">{agents.map((agent, index) => <div className="agent-row" key={agent.name}><div className={`agent-icon ${agent.color}`}><agent.icon size={16}/></div><div className="agent-info"><div><b>{agent.name}</b><span className={`agent-state ${agent.state === "STANDBY" ? "state-idle" : ""}`}><i/>{agent.state}</span></div><p>{agent.detail}</p></div><span className="agent-time">{index === 0 ? "now" : `${index * 2}m ago`}</span></div>)}</div><button className="manage-agents" onClick={() => announce("Cloudflare Workers must be connected to manage live agents.")}>Manage agent team <ArrowRight size={14}/></button></div>
-          <div className="panel chat-panel"><div className="panel-heading"><div className="chat-heading"><span className="agent-icon mint"><Bot size={17}/></span><div><h2>Chat with Atlas</h2><p><i className="mini-dot"/> Manager agent · ready</p></div></div><button className="dots-button" onClick={() => announce("Atlas is configured for concise rationale.")}>···</button></div><div className="chat-messages"><div className="atlas-message"><span className="tiny-logo">✳</span><div><p>Morning, Jordan! I’m monitoring both chains. There are <b>4 routes</b> worth a closer look. Want me to explain the strongest one?</p><span>Atlas · just now</span></div></div>{messages.map((message, index) => <div className="user-message" key={`${message}-${index}`}>{message}</div>)}</div><div className="chat-suggestions"><button onClick={() => setChat("Explain the best opportunity")}>Explain best opportunity</button><button onClick={() => setChat("How do flashloans work?")}>Flashloan 101</button></div><div className="chat-input"><input value={chat} onChange={(event) => setChat(event.target.value)} onKeyDown={(event) => event.key === "Enter" && sendMessage()} placeholder="Ask Atlas anything…"/><button onClick={sendMessage} aria-label="Send message"><Send size={15}/></button></div></div></section>
-        <section className="lower-grid bottom-grid"><div className="panel token-panel"><div className="panel-heading"><div><h2>Solana quote tokens</h2><p>Manually curate tokens Scout should monitor. Base quote markets use USDC.</p></div><span className="chain-pill sol-pill">◎ SOLANA</span></div><div className="token-chips">{tokens.map((item) => <span className="token-chip" key={item}>{item}<button onClick={() => setTokens((prev) => prev.filter((t) => t !== item))} aria-label={`Remove ${item}`}>×</button></span>)}<form className="add-token" onSubmit={(event) => {event.preventDefault(); const value = token.trim().toUpperCase(); if (value && !tokens.includes(value)) setTokens((prev) => [...prev, value]); setToken("");}}><input value={token} onChange={(event) => setToken(event.target.value)} placeholder="Token symbol"/><button type="submit" aria-label="Add token"><Plus size={14}/></button></form></div><div className="token-note"><CircleHelp size={13}/> Add verified token symbols for pool discovery. Always confirm mint addresses before live use.</div></div><div className="panel execution-panel"><div className="panel-heading"><div><h2>Execution mode</h2><p>Trades are simulated until you enable live execution.</p></div><span className="paper-badge"><ShieldCheck size={13}/> PAPER</span></div><div className="loan-row"><div className="loan-logo">A</div><div><b>Flashloan providers</b><span>Base · Aave &nbsp;·&nbsp; Solana · Jupiter</span></div><Check size={16} className="loan-check"/></div><button className="simulate-button" onClick={runSimulation}>{simulated ? <><Check size={15}/> Simulation passed</> : <><Zap size={15}/> Run a simulation first</>}</button><div className="execution-note"><ShieldCheck size={12}/> No funds move in paper mode. Live trading is not connected.</div></div></section>
-        <footer className="footer"><span>FlashEdge Desk <span>·</span> Learn the edge. Trade with clarity.</span><div><button onClick={() => announce("Documentation coming soon.")}>Docs <ExternalLink size={11}/></button><button onClick={() => announce("Network status: all systems operational.")}>Network status <i className="mini-dot"/></button><span className="version">v0.1.0</span></div></footer>
+const Index = () => {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <div className="text-center">
+        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
+        <p className="text-xl text-gray-600">
+          Start building your amazing project here!
+        </p>
       </div>
-    </main>
-    {notice && <div className="toast-notice"><Check size={15}/>{notice}</div>}
-  </div>;
-}
+      <MadeWithDyad />
+    </div>
+  );
+};
+
+export default Index;
