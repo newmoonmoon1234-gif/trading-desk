@@ -48,6 +48,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: liquidation/scanner/package-lock.json
+      - name: Install Worker dependencies used by scanner cross-layer tests
+        run: npm install --prefix ../ --no-audit --no-fund
       - name: Install scanner dependencies
         run: npm ci
       - name: Run scanner tests
