@@ -11,7 +11,7 @@ This branch imports the Flashloan.Click / Base Liquidation command center into t
 - Core execution-validation, operator-wallet authorization, risk, proposal, transaction lifecycle, Solidity contracts, Foundry configuration, scripts, and contract tests.
 - All 23 original binary public assets (self-hosted font, journey images, video posters, and MP4 clips) restored.
 - Animated octopus agent visualization. It is decorative only; actual agent status and transaction states remain sourced from the backend.
-- GitHub Actions CI workflow for Worker and scanner tests/checks. It has no deployment job and requires no production secrets.
+- GitHub Actions CI workflow for Worker, scanner, and Solidity build/tests. It has no deployment job and requires no production secrets.
 
 The source-tree comparison found all **135 relevant text/config/source/test files** plus all **23 binary public assets** in the imported scope. No source, scanner, test, contract, or relevant text-based public files in that scope remain missing.
 
@@ -43,5 +43,5 @@ The original React/Vite prototype remains at the repository root for design/refe
 ## Next steps
 
 1. Review the GitHub Actions Worker, scanner, and Solidity jobs and fix any remaining failures.
-3. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
-4. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
+2. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
+3. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
