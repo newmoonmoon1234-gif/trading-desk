@@ -11,7 +11,7 @@ This branch imports the Flashloan.Click / Base Liquidation command center into t
 - Core execution-validation, operator-wallet authorization, risk, proposal, transaction lifecycle, Solidity contracts, Foundry configuration, scripts, and contract tests.
 - All 23 original binary public assets (self-hosted font, journey images, video posters, and MP4 clips) restored.
 - Animated octopus agent visualization. It is decorative only; actual agent status and transaction states remain sourced from the backend.
-- GitHub Actions CI workflow for Worker, scanner, and Solidity build/tests. It has no deployment job and requires no production secrets.
+- GitHub Actions CI workflow for Worker, scanner, Solidity, and React prototype build checks. It has no deployment job and requires no production secrets.
 
 The source-tree comparison found all **135 relevant text/config/source/test files** plus all **23 binary public assets** in the imported scope. No source, scanner, test, contract, or relevant text-based public files in that scope remain missing.
 
@@ -27,21 +27,23 @@ The original React/Vite prototype remains at the repository root for design/refe
 ## Validation status
 
 - Source-tree comparison: passed for the 135 relevant text/config/source/test files listed above.
-- GitHub Actions workflow: includes Worker, scanner, and Solidity build/test jobs; the latest run is pending.
-- Local Worker/scanner test execution: not performed in this environment.
-- Solidity compilation and Foundry tests: delegated to the new GitHub Actions job using exact revisions from `foundry.lock`; final result pending.
+- GitHub Actions run **passed** at commit `6846b7434ab7adc8d564131cc2ceea1edd20c48a`.
+- Worker tests and static checks: **passed**.
+- Scanner tests and syntax checks: **passed**.
+- Solidity build and local Foundry unit tests: **passed** using the five exact revisions in `foundry.lock`. Fork tests are intentionally skipped unless a Base RPC URL is supplied.
+- React/Vite prototype production build: **passed** (the UI remains clearly labeled sample-only).
+- No production deployment was performed.
 - Production deployment: not performed.
 
 ## Production safety
 
 - This is a source migration and UI enhancement branch only. It does not deploy, bind the production custom domain, alter Worker secrets, or change Durable Object state.
-- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the GitHub CI run passes, the Solidity build/test job passes, and a separate cutover is reviewed.
+- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the green GitHub CI checks are reviewed, the React prototype is either integrated with real backend data or excluded from production, and a separate cutover is reviewed.
 - Never commit `.env`, private keys, scanner data, API tokens, or Cloudflare secrets. Configure runtime secrets separately in Cloudflare.
 - Preserve wallet-session authentication, operator-wallet authorization, proposal validation, fee/profit checks, idempotency, transaction receipt verification, and the emergency AUTO-disable path.
 - Treat `LIVE_EXECUTION_ENABLED` and AUTO mode as separate controls. Do not enable AUTO as part of a UI migration.
 
 ## Next steps
 
-1. Review the GitHub Actions Worker, scanner, and Solidity jobs and fix any remaining failures.
-2. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
-3. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
+1. Integrate the React Trading Desk prototype with real Liquidation APIs or keep it out of the production route; its sample-only notice is now visible.
+2. Review the deployment configuration and Cloudflare bindings/secrets, then prepare a separate production cutover for approval.
