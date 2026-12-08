@@ -32,7 +32,6 @@ The original React/Vite prototype remains at the repository root for design/refe
 - Scanner tests and syntax checks: **passed**.
 - Solidity build and local Foundry unit tests: **passed** using the five exact revisions in `foundry.lock`. Fork tests are intentionally skipped unless a Base RPC URL is supplied.
 - React/Vite prototype production build: **passed** (the UI remains clearly labeled sample-only).
-- No production deployment was performed.
 - Production deployment: not performed.
 
 ## Production safety
