@@ -2006,6 +2006,19 @@ function renderWallet() {
   refreshBtn.classList.toggle("hidden", !wallet.account);
   connectBtn.disabled = wallet.status === "no-wallet" || wallet.status === "connecting";
 
+  // Large hero balance uses only the connected wallet's live Base native balance.
+  // It intentionally excludes flash-loan principal and does not infer USD equity or P&L.
+  const heroBalance = $("#heroWalletBalance");
+  const heroBalanceSmall = $("#heroWalletBalanceSmall");
+  const heroAddress = $("#heroWalletAddress");
+  const heroNetwork = $("#heroWalletNetwork");
+  if (heroBalance) heroBalance.textContent = wallet.balanceEth == null
+    ? (wallet.account ? "Balance unavailable" : "Connect wallet to load")
+    : wallet.balanceEth.toFixed(5) + " ETH";
+  if (heroBalanceSmall) heroBalanceSmall.textContent = wallet.balanceEth == null ? "—" : wallet.balanceEth.toFixed(5) + " ETH";
+  if (heroAddress) heroAddress.textContent = wallet.account ? shortAddress(wallet.account) : "No wallet connected";
+  if (heroNetwork) heroNetwork.textContent = wallet.chainId === BASE_CHAIN_HEX ? "Base Mainnet · verified" : wallet.account ? "Wrong network · Base required" : "Awaiting Base verification";
+
   // Topbar wallet pill: live, never a static green dot.
   if (wallet.status === "verified") {
     pill.textContent = `● BASE 8453 · ${shortAddress(wallet.account)}`;
