@@ -17,7 +17,7 @@ The source-tree comparison found all **135 relevant text/config/source/test file
 
 ## Deliberately not copied
 
-- Vendored dependencies under `contracts/lib/` and Foundry broadcast artifacts. Solidity source, config, scripts, and tests are imported, but Foundry build/test cannot be considered complete until dependencies are restored.
+- Vendored dependencies under `contracts/lib/` and Foundry broadcast artifacts. The new CI job fetches the five dependency revisions pinned in `foundry.lock` into the ephemeral runner and runs `forge build` / `forge test`; dependencies are not vendored into Git.
 - The quarantined script under `contracts/quarantine/` and backup Solidity files were intentionally excluded.
 
 ## Trading Desk prototype status
@@ -27,22 +27,21 @@ The original React/Vite prototype remains at the repository root for design/refe
 ## Validation status
 
 - Source-tree comparison: passed for the 135 relevant text/config/source/test files listed above.
-- GitHub Actions workflow: running against the latest fixes; final result pending.
+- GitHub Actions workflow: includes Worker, scanner, and Solidity build/test jobs; the latest run is pending.
 - Local Worker/scanner test execution: not performed in this environment.
-- Solidity compilation and Foundry tests: not run because vendored dependencies are intentionally not copied.
+- Solidity compilation and Foundry tests: delegated to the new GitHub Actions job using exact revisions from `foundry.lock`; final result pending.
 - Production deployment: not performed.
 
 ## Production safety
 
 - This is a source migration and UI enhancement branch only. It does not deploy, bind the production custom domain, alter Worker secrets, or change Durable Object state.
-- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the GitHub CI run passes, Foundry dependencies are restored, and a separate cutover is reviewed.
+- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the GitHub CI run passes, the Solidity build/test job passes, and a separate cutover is reviewed.
 - Never commit `.env`, private keys, scanner data, API tokens, or Cloudflare secrets. Configure runtime secrets separately in Cloudflare.
 - Preserve wallet-session authentication, operator-wallet authorization, proposal validation, fee/profit checks, idempotency, transaction receipt verification, and the emergency AUTO-disable path.
 - Treat `LIVE_EXECUTION_ENABLED` and AUTO mode as separate controls. Do not enable AUTO as part of a UI migration.
 
 ## Next steps
 
-1. Restore Foundry dependencies and run the Solidity test suite.
-2. Review the first GitHub Actions run and fix any failing tests/checks.
+1. Review the GitHub Actions Worker, scanner, and Solidity jobs and fix any remaining failures.
 3. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
 4. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
