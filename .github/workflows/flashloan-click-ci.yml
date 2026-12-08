@@ -38,6 +38,23 @@ jobs:
       - name: Run Worker checks
         run: npm run check
 
+  prototype:
+    name: React prototype build (sample-only UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install React prototype dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build React prototype
+        run: pnpm build
+
   contracts:
     name: Solidity build and unit tests
     runs-on: ubuntu-latest
