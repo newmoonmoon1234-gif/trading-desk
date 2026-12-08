@@ -6,7 +6,7 @@ This branch imports the Flashloan.Click / Base Liquidation command center into t
 
 - Cloudflare Worker entry point, Durable Object agents, MCP endpoint, and domain modules.
 - Existing static command-center HTML, JavaScript, styles, privacy and terms pages.
-- Scanner runtime, strategy/execution modules, package manifests, lockfiles, and **all 48 Worker/scanner test files and test fixtures**.
+- Scanner runtime, strategy/execution modules, package manifests, lockfiles, and **all 64 Worker/scanner test files and test fixtures**.
 - Worker configuration, deployment/security documentation, worker type definitions, and scanner runtime configuration.
 - Core execution-validation, operator-wallet authorization, risk, proposal, transaction lifecycle, Solidity contracts, Foundry configuration, scripts, and contract tests.
 - All 23 original binary public assets (self-hosted font, journey images, video posters, and MP4 clips) restored.
@@ -27,7 +27,7 @@ The original React/Vite prototype remains at the repository root for design/refe
 ## Validation status
 
 - Source-tree comparison: passed for the 135 relevant text/config/source/test files listed above.
-- GitHub Actions workflow: added; results are pending the first GitHub-hosted run.
+- GitHub Actions workflow: running against the latest fixes; final result pending.
 - Local Worker/scanner test execution: not performed in this environment.
 - Solidity compilation and Foundry tests: not run because vendored dependencies are intentionally not copied.
 - Production deployment: not performed.
@@ -35,14 +35,14 @@ The original React/Vite prototype remains at the repository root for design/refe
 ## Production safety
 
 - This is a source migration and UI enhancement branch only. It does not deploy, bind the production custom domain, alter Worker secrets, or change Durable Object state.
-- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the GitHub CI run passes, omitted runtime assets/dependencies are restored, and a separate cutover is reviewed.
+- Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the GitHub CI run passes, Foundry dependencies are restored, and a separate cutover is reviewed.
 - Never commit `.env`, private keys, scanner data, API tokens, or Cloudflare secrets. Configure runtime secrets separately in Cloudflare.
 - Preserve wallet-session authentication, operator-wallet authorization, proposal validation, fee/profit checks, idempotency, transaction receipt verification, and the emergency AUTO-disable path.
 - Treat `LIVE_EXECUTION_ENABLED` and AUTO mode as separate controls. Do not enable AUTO as part of a UI migration.
 
 ## Next steps
 
-1. Restore Foundry dependencies.
+1. Restore Foundry dependencies and run the Solidity test suite.
 2. Review the first GitHub Actions run and fix any failing tests/checks.
 3. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
 4. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
