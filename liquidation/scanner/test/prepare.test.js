@@ -392,7 +392,9 @@ test("buildProposal emits the Worker contract fields and its output passes Worke
   }
 
   const provider = new FakeProvider();
-  // 100,000 USDC repay; 50 WETH received; quote returns 100,100 USDC.
+  // 100,000 USDC repay; 50 WETH received; quote returns 100,600 USDC.
+  // The 0.5% conservative slippage floor must still cover the flash premium,
+  // minimum gross profit, and the freshly computed fee + net-profit floor.
   const candidate = {
     borrower: BORROWER,
     debt: { asset: DEBT_ASSET },
@@ -402,7 +404,7 @@ test("buildProposal emits the Worker contract fields and its output passes Worke
     liquidation: { received: "50000000000000000000" }
   };
   const bestSwapQuote = async () => ({
-    amountOut: "100100000000",
+    amountOut: "100600000000",
     // Uniswap V3 encoded path (bytes): WETH --0.05%--> USDC. The
     // contract's swapPath is bytes, not an address array.
     path: "0x42000000000000000000000000000000000000060001f4833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
