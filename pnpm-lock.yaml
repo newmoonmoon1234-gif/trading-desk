@@ -95,6 +95,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.56.2
         version: 5.74.4(react@19.2.3)
+      browserslist:
+        specifier: ^4.29.6
+        version: 4.29.6
       caniuse-lite:
         specifier: ^1.0.30001830
         version: 1.0.30001830
