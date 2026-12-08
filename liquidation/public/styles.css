@@ -1274,15 +1274,15 @@ body.reduced-motion .tech-particles { display: none; }
 .balance-meta span + span::before { content: "•"; margin-right: 18px; color: #56e7f6; }
 .balance-side { display: grid; align-content: center; gap: 12px; padding-left: 24px; border-left: 1px solid rgba(105, 207, 240, .2); }
 .balance-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid rgba(137, 189, 219, .13); }
-.balance-stat span { color: #91a9bf; font-size: 12px; }
+.balance-stat span { color: #91a9bf; font-size: 13px; }
 .balance-stat strong { color: #d8f8ff; font: 700 14px ui-monospace, monospace; text-align: right; }
 .balance-stat .balance-muted { color: #7f91a7; font-weight: 500; }
-.balance-footnote { margin: 2px 0 0; color: #8195aa; font-size: 11px; line-height: 1.55; }
+.balance-footnote { margin: 2px 0 0; color: #8195aa; font-size: 13px; line-height: 1.55; }
 .balance-footnote code { color: #8eeeff; }
 
 .team-intro-neon { display: grid; grid-template-columns: minmax(240px, .9fr) minmax(300px, 1.1fr); gap: 10px 20px; align-items: center; overflow: hidden; }
 .team-intro-copy { position: relative; z-index: 1; }
-.team-intro-neon > .octo-disclaimer { grid-column: 1 / -1; margin: 0; color: #8297ad; font-size: 11px; }
+.team-intro-neon > .octo-disclaimer { grid-column: 1 / -1; margin: 0; color: #8297ad; font-size: 13px; }
 .octo-stage { position: relative; min-height: 300px; display: grid; place-items: center; isolation: isolate; }
 .octo-art { position: relative; z-index: 2; width: min(100%, 470px); height: auto; overflow: visible; filter: drop-shadow(0 0 16px rgba(155, 83, 255, .24)); }
 .octo-orbit { position: absolute; width: 68%; aspect-ratio: 1; border: 1px solid rgba(91, 219, 255, .22); border-radius: 50%; box-shadow: 0 0 32px rgba(65, 211, 255, .08), inset 0 0 26px rgba(168, 87, 255, .08); animation: octo-orbit 18s linear infinite; }
