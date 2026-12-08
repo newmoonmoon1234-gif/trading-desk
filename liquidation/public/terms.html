@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05070c">
+  <meta name="description" content="Terms and live risk policy for Flashloan.Click.">
+  <title>Terms — Flashloan.Click</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .terms-page { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+    .terms-page .top-link { display: inline-block; margin-bottom: 20px; font-size: 17px; }
+    .terms-page h1 { font-family: "Unbounded", sans-serif; font-size: 32px; margin: 8px 0 12px; }
+    .terms-page .panel { margin-top: 24px; }
+    .terms-page .back-foot { margin-top: 32px; }
+  </style>
+</head>
+<body>
+  <div class="terms-page">
+    <a class="top-link" href="/">← Back to Flashloan.Click</a>
+    <p class="kicker">FLASHLOAN.CLICK · AGENTIC FINANCE AT ITS BEST</p>
+    <h1>Terms — live policy</h1>
+    <p class="muted">The fixed risk policy and operating terms for this console. These values come from the server — they are not adjustable in this console, and nothing on this page changes execution policy.</p>
+
+    <article class="panel policy-panel" id="policyPanel">
+      <div class="panel-head"><div><p class="kicker">NON-NEGOTIABLE CONTROLS</p><h2>Risk policy</h2></div><span id="policyChip" class="status-chip success">LIVE POLICY</span></div>
+      <div class="policy-list" id="policyList">
+        <div><span>Minimum gross profit</span><strong id="policyMinGross">—</strong></div>
+        <div><span>Minimum net profit after fees</span><strong id="policyMinNet">—</strong></div>
+        <div><span>Maximum transactions per cycle</span><strong id="policyMaxTx">—</strong></div>
+        <div><span>Maximum estimated fee (single)</span><strong id="policyMaxFee">—</strong></div>
+        <div><span>Maximum aggregate fee</span><strong id="policyMaxAggFee">—</strong></div>
+        <div><span>Retained wallet reserve</span><strong id="policyReserve">—</strong></div>
+        <div><span>Network</span><strong id="policyChain">Base · 8453</strong></div>
+        <div><span>Configured operator</span><strong id="policyOperator">—</strong></div>
+        <div><span>Max auto executions / day</span><strong id="policyAutoCap">—</strong></div>
+        <div><span>Live execution enabled</span><strong id="policyLiveEnabled">—</strong></div>
+      </div>
+      <p class="muted tiny">Values are rendered from the live policy returned by /api/status. If a value shows “—”, the backend did not report it.</p>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head"><div><p class="kicker">HOW EXECUTION WORKS HERE</p><h2>Fixed controls</h2></div></div>
+      <p>Profit minimums, fee caps, retained reserve, health factor and the 1-tx-per-cycle rule are fixed server policy and cannot be changed here.</p>
+      <p>Default mode is <strong>manual (wallet sign)</strong>: every transaction needs per-transaction approval and a signature in your browser wallet.</p>
+      <div class="auto-warning">
+        <strong>Warning — what AUTO does.</strong>
+        <p>In AUTO mode the scanner auto-executes qualifying opportunities <strong>without per-transaction wallet approval</strong>. The scanner's local key (held only by the local scanner process, never by this web UI) signs and broadcasts. The same policy gates still apply (gross / net floors, fee caps, retained reserve, 1 tx per cycle) plus a daily cap. You can turn it off at any time with “Disable auto now”, which takes effect on the next prep decision.</p>
+        <p class="muted tiny">Auto executions are capped per day and every auto execution is logged in the Operations Room with an AUTO badge.</p>
+      </div>
+      <p class="muted small">Approval in the console covers <strong>one transaction only</strong>. It does not approve future transactions. You will still confirm in your wallet. “Submitted” is never presented as a successful liquidation — only a verified receipt counts.</p>
+    </article>
+
+    <p class="muted tiny back-foot">Private control plane · No transaction is sent by page load or chat · Wallet login required — the desk opens only after wallet sign-in · <a href="/">Back to Flashloan.Click</a></p>
+  </div>
+  <script>
+    // Fill the live policy from /api/status. Read-only; nothing here
+    // changes execution policy. Values stay "—" if the backend is unreachable.
+    (async () => {
+      const $ = (id) => document.getElementById(id);
+      const money = (v) => (v == null ? "—" : `$${Number(v).toFixed(2)}`);
+      const eth = (v) => (v == null ? "—" : `${Number(v).toFixed(5)} ETH`);
+      const short = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : (a || "—"));
+      try {
+        const res = await fetch("/api/status");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const p = data.policy || null;
+        const chip = $("policyChip");
+        chip.textContent = p ? "LIVE POLICY" : "POLICY UNAVAILABLE";
+        chip.className = `status-chip ${p ? "success" : "warning"}`;
+        if (!p) return;
+        $("policyMinGross").textContent = money(p.minGrossProfitUsd);
+        $("policyMinNet").textContent = money(p.minNetProfitUsd);
+        $("policyMaxTx").textContent = p.maxTransactionsPerCycle ?? "—";
+        $("policyMaxFee").textContent = eth(p.maxSingleFeeEth);
+        $("policyMaxAggFee").textContent = eth(p.maxAggregateFeeEth);
+        $("policyReserve").textContent = eth(p.minRetainedEth);
+        $("policyOperator").textContent = p.operatorAddress ? short(p.operatorAddress) : "Not configured";
+        const cap = p.autoCaps?.maxPerDay ?? p.maxAutoExecutionsPerDay;
+        $("policyAutoCap").textContent = cap != null ? String(cap) : "—";
+        $("policyLiveEnabled").textContent = p.liveExecutionEnabled === true ? "Yes" : p.liveExecutionEnabled === false ? "No" : "—";
+      } catch {
+        const chip = $("policyChip");
+        chip.textContent = "POLICY UNAVAILABLE";
+        chip.className = "status-chip warning";
+      }
+    })();
+  </script>
+</body>
+</html>
