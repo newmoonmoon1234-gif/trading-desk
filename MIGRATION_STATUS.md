@@ -9,17 +9,20 @@ This branch imports the Flashloan.Click / Base Liquidation command center into t
 - Scanner runtime, strategy/execution modules, package manifests, lockfiles, and **all 48 Worker/scanner test files and test fixtures**.
 - Worker configuration, deployment/security documentation, worker type definitions, and scanner runtime configuration.
 - Core execution-validation, operator-wallet authorization, risk, proposal, transaction lifecycle, Solidity contracts, Foundry configuration, scripts, and contract tests.
-- A real-data balance showcase bound to the connected wallet's on-chain Base native balance. It intentionally does not invent USD equity, returns, or P&L.
+- All 23 original binary public assets (self-hosted font, journey images, video posters, and MP4 clips) restored.
 - Animated octopus agent visualization. It is decorative only; actual agent status and transaction states remain sourced from the backend.
 - GitHub Actions CI workflow for Worker and scanner tests/checks. It has no deployment job and requires no production secrets.
 
-The source-tree comparison found all **135 relevant text/config/source/test files** in the imported scope. No source, scanner, test, contract, or relevant text-based public files in that scope remain missing.
+The source-tree comparison found all **135 relevant text/config/source/test files** plus all **23 binary public assets** in the imported scope. No source, scanner, test, contract, or relevant text-based public files in that scope remain missing.
 
 ## Deliberately not copied
 
-- Binary font, image, and video assets from `liquidation/public`. Existing HTML may reference those files, so some media and font treatments will remain unavailable until these assets are migrated.
 - Vendored dependencies under `contracts/lib/` and Foundry broadcast artifacts. Solidity source, config, scripts, and tests are imported, but Foundry build/test cannot be considered complete until dependencies are restored.
 - The quarantined script under `contracts/quarantine/` and backup Solidity files were intentionally excluded.
+
+## Trading Desk prototype status
+
+The original React/Vite prototype remains at the repository root for design/reference continuity. Its token prices, route spreads, agent events, and activity feed include hardcoded prototype data and its wallet connection code is not the Flashloan.Click operator/session authorization flow. Do not treat those panels as live trading data or deploy that prototype as the production console. The canonical existing, backend-integrated command center is `liquidation/public/`; the new octopus and verified wallet-balance showcase are in that UI.
 
 ## Validation status
 
@@ -39,7 +42,7 @@ The source-tree comparison found all **135 relevant text/config/source/test file
 
 ## Next steps
 
-1. Restore the omitted public media assets and Foundry dependencies.
+1. Restore Foundry dependencies.
 2. Review the first GitHub Actions run and fix any failing tests/checks.
 3. Integrate or retire the Trading Desk prototype's sample-only panels so production screens consistently consume live Liquidation APIs.
 4. Review the deployment configuration and Cloudflare bindings/secrets, then perform a separately approved production cutover.
