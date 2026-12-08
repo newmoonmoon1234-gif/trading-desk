@@ -1,0 +1,120 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "base-liquidation-command-center",
+  "account_id": "dc12ba22417960e78cd61eb57d04a60c",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-26",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": true,
+  "containers": [
+    {
+      "class_name": "ScannerContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "scanner": {
+          "dockerfile": "./scanner/Dockerfile",
+          "build_context": "."
+        }
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/1 * * * *"
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ManagerAgent",
+        "class_name": "ManagerAgent"
+      },
+      {
+        "name": "MonitorAgent",
+        "class_name": "MonitorAgent"
+      },
+      {
+        "name": "ExecutorAgent",
+        "class_name": "ExecutorAgent"
+      },
+      {
+        "name": "OperationsRoom",
+        "class_name": "OperationsRoom"
+      },
+      {
+        "name": "ScannerContainer",
+        "class_name": "ScannerContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "ManagerAgent",
+        "MonitorAgent",
+        "ExecutorAgent"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["OperationsRoom"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["ScannerContainer"]
+    }
+  ],
+  "vars": {
+    "COMMAND_CENTER_URL": "https://flashloan.click",
+    "AI_MODEL": "@cf/zai-org/glm-4.7-flash",
+    "AI_REASONING_MODEL": "@cf/openai/gpt-oss-120b",
+    "CHAIN_ID": "8453",
+    "AAVE_POOL_ADDRESS": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+    "EXPECTED_EXECUTOR_ADDRESS": "0x9caC50F1caFB989E026424feEf8d127F195C3345",
+    "DEX_ARBITRAGE_EXECUTOR_ADDRESS": "0xd98c528da54284c47c5df4b23879c9516b1945aa",
+    "MIN_GROSS_PROFIT_USD": "0",
+    "MIN_NET_PROFIT_USD": "0.01",
+    "MAX_TRANSACTIONS_PER_CYCLE": "1",
+    "MAX_SINGLE_FEE_ETH": "0.00008",
+    "MAX_AGGREGATE_FEE_ETH": "0.00012",
+    "PROPOSAL_TTL_MS": "180000",
+    "MAX_AUTO_EXECUTIONS_PER_DAY": "5",
+    "OPERATOR_ADDRESS": "0x6E57597d15E7069e60b2b98F136b1e109C23cBf2",
+    "MIN_RETAINED_ETH": "0.00015",
+    "LIVE_EXECUTION_ENABLED": "true",
+    "DEX_ARBITRAGE_PREPARE_ENABLED": "true",
+    "DEX_ARBITRAGE_EXECUTION_ENABLED": "true",
+    "MORPHO_PREPARE_ENABLED": "true",
+    "MORPHO_EXECUTION_ENABLED": "true",
+    "MORPHO_MARKET_ALLOWLIST": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+    "MORPHO_APPROVED_ASSETS": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913,0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+    "MORPHO_ALLOW_ANY_MARKET": "false",
+    "ARB_ALLOW_ANY_PAIR": "false"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  }
+}
