@@ -1,0 +1,56 @@
+name: Flashloan.Click CI
+
+on:
+  pull_request:
+    paths:
+      - "liquidation/**"
+      - ".github/workflows/flashloan-click-ci.yml"
+  push:
+    branches:
+      - main
+      - "feat/**"
+    paths:
+      - "liquidation/**"
+      - ".github/workflows/flashloan-click-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Worker tests and static checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run Worker tests
+        run: npm test
+      - name: Run Worker checks
+        run: npm run check
+
+  scanner:
+    name: Scanner tests and syntax checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation/scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: liquidation/scanner/package-lock.json
+      - name: Install scanner dependencies
+        run: npm ci
+      - name: Run scanner tests
+        run: npm test
+      - name: Run scanner checks
+        run: npm run check
