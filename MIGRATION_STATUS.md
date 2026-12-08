@@ -36,6 +36,9 @@ The original React/Vite prototype remains at the repository root for design/refe
 
 ## Production safety
 
+- Read-only Cloudflare inspection on 2026-12-08 confirmed `flashloan.click` remains attached to `base-liquidation-command-center`, with the current deployment receiving 100% of traffic. The expected Durable Object classes, asset binding, and secret bindings are present; secret values were not read.
+- The live `LIVE_EXECUTION_ENABLED`, DEX prepare/execute, and Morpho prepare/execute flags are currently `true`. This is existing production configuration, not a change from this branch. AUTO mode is separate state and was not inferred from these flags.
+- Live Worker logs and traces are enabled, but query-string redaction is currently disabled in production. This branch sets `observability.redact_query_string: true` and adds a static check so a future approved deployment will redact request query strings from logs/traces. This change has **not** been applied to production.
 - This is a source migration and UI enhancement branch only. It does not deploy, bind the production custom domain, alter Worker secrets, or change Durable Object state.
 - Keep the existing production Worker `base-liquidation-command-center` serving `flashloan.click` until the green GitHub CI checks are reviewed, the React prototype is either integrated with real backend data or excluded from production, and a separate cutover is reviewed.
 - Never commit `.env`, private keys, scanner data, API tokens, or Cloudflare secrets. Configure runtime secrets separately in Cloudflare.
