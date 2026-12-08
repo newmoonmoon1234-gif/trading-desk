@@ -427,15 +427,15 @@ test("buildProposal emits the Worker contract fields and its output passes Worke
   assert.equal(proposal.flashloanAmount, "100000000000");
   assert.equal(proposal.liquidateAmount, "100000000000");
   assert.equal(proposal.premium, "50000000");
-  // minDebtOut: $25 floor (100,000,000,000 + 50,000,000 + 25,000,000)
-  // beats the 0.5% slippage floor (99,599,500,000).
-  assert.equal(proposal.minDebtOut, "100075000000");
-  assert.equal(proposal.minAmountOut, "100075000000");
-  assert.equal(proposal.minProfit, "1140000");
+  // The 0.5% slippage floor (100,097 USDC) exceeds the
+  // repay + premium + one-cent gross floor (100,050.01 USDC).
+  assert.equal(proposal.minDebtOut, "100097000000");
+  assert.equal(proposal.minAmountOut, "100097000000");
+  assert.equal(proposal.minProfit, "150000");
   assert.equal(proposal.debtAsset, DEBT_ASSET);
   assert.equal(proposal.collateralAsset, COLLATERAL_ASSET);
-  assert.equal(proposal.grossProfitUsd, 50);
-  assert.ok(proposal.netProfitUsd > 1 && proposal.netProfitUsd < 50);
+  assert.equal(proposal.grossProfitUsd, 550);
+  assert.ok(proposal.netProfitUsd > 1 && proposal.netProfitUsd < 550);
   // On-chain account data flows through (regression: totalDebtBase was
   // referenced in the return but never defined, crashing buildProposal).
   assert.equal(proposal.debtUsd, 30000);
