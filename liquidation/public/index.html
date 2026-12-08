@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05070c">
+  <meta name="description" content="Flashloan.Click operations deck. Live monitor, wallet approval and verified execution.">
+  <title>Flashloan.Click — agentic finance at its best</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-density="comfortable" data-accent="cyan" class="logged-out">
+  <!-- High-tech ambient layer (CSS + canvas); decorative only -->
+  <div id="techAmbient" class="tech-ambient" aria-hidden="true">
+    <div class="tech-grid"></div>
+    <div class="tech-scan"></div>
+    <div class="tech-glow tech-glow-a"></div>
+    <div class="tech-glow tech-glow-b"></div>
+    <canvas id="techParticles" class="tech-particles"></canvas>
+  </div>
+
+  <!-- ============ LOGIN ============ -->
+  <!-- The desk opens only after wallet login. Logged-out visitors see
+       only this screen: no desk data, no proposals, no controls. -->
+  <section id="loginScreen" class="login-screen" aria-label="Wallet login">
+    <div class="login-card panel">
+      <p class="kicker">FLASHLOAN.CLICK · AGENTIC FINANCE AT ITS BEST</p>
+      <h1>Sign in with your wallet</h1>
+      <p class="muted small">The desk opens only after wallet login. Each wallet gets its own account and history; only the configured operator wallet can approve, execute, or change mode.</p>
+      <div id="loginEntryBanner" class="entry-banner" aria-label="Entry disclosure">
+        <p><strong>Enter at your own risk.</strong> Trading, liquidations, and arbitrage on this desk are risky: you can lose some or all of the funds you commit, and no returns are guaranteed. Flashloan.Click does not promise profits and does not provide financial advice. You are responsible for your own decisions and your own funds — only use funds you can afford to lose.</p>
+        <p class="muted small">Cookies &amp; storage: this desk uses cookies and browser storage for your display settings, and keeps your login session in page memory only. It never stores your private keys. By continuing, you accept this use.</p>
+        <div id="loginChecks">
+          <label class="check-row-set"><input id="loginTermsCheck" type="checkbox"> I have read and agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a></label>
+          <label class="check-row-set"><input id="loginPrivacyCheck" type="checkbox"> I have read and agree to the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></label>
+        </div>
+        <p id="loginAcceptedNote" class="muted small hidden"></p>
+      </div>
+      <p id="loginAddressLine" class="muted small">No wallet connected yet.</p>
+      <div class="login-actions">
+        <button id="loginConnectButton" class="btn-primary" type="button">Connect wallet</button>
+        <button id="loginSignInButton" class="btn-primary" type="button" disabled>Sign in to the desk</button>
+      </div>
+      <div id="loginMobileLinks" class="mobile-links hidden">
+        <p class="muted small">On your phone? Open this site in your wallet app's browser — it connects right there:</p>
+        <div class="login-actions">
+          <a class="btn-ghost" href="https://metamask.app.link/dapp/flashloan.click">Open in MetaMask</a>
+          <a class="btn-ghost" href="https://go.cb-w.com/dapp?cb_url=https%3A%2F%2Fflashloan.click">Open in Coinbase Wallet</a>
+        </div>
+      </div>
+      <p id="loginError" class="form-error" role="alert"></p>
+      <p class="muted tiny">Signing in asks your wallet to sign a one-time login message — it never sends a transaction and never costs gas. Your session lives in page memory only and ends when you sign out or close the tab.</p>
+    </div>
+  </section>
+
+  <div class="deck">
+    <!-- ============ LEFT RAIL ============ -->
+    <aside class="rail" aria-label="Console rail">
+      <a class="rail-brand" href="/" aria-label="Flashloan.Click home">
+        <span class="rail-mark rail-mark-pulse" aria-hidden="true"><span class="mark-core">◈</span></span>
+        <span class="rail-brand-text"><strong>FLASHLOAN.CLICK</strong><small>AI TRADING BOT · BASE MAINNET</small></span>
+      </a>
+      <div class="rail-status" aria-label="Agent link status">
+        <div class="rail-link" id="railMonitorLink"><i class="dot dot-grey"></i><span>MONITOR</span><b id="railMonitorState">—</b></div>
+        <div class="rail-link" id="railExecutorLink"><i class="dot dot-grey"></i><span>EXECUTOR</span><b id="railExecutorState">—</b></div>
+        <div class="rail-link" id="railManagerLink"><i class="dot dot-grey"></i><span>MANAGER</span><b id="railManagerState">READY</b></div>
+      </div>
+
+      <!-- Mode switch: the single place execution mode is conveyed. -->
+      <section class="rail-card" aria-label="Execution mode">
+        <p class="kicker">EXECUTION MODE</p>
+        <h2 id="modeTitle">Wallet sign</h2>
+        <p id="modeDetail" class="muted small">Default. Every transaction needs per-transaction approval and a signature in your browser wallet.</p>
+        <p id="liveGateLine" class="gate-line"><span class="gate-dot"></span><span id="liveGateText">Execution gate: checking…</span></p>
+        <div class="rail-actions">
+          <button id="modeSwitchButton" class="btn-ghost" type="button">Switch mode…</button>
+          <button id="killAutoButton" class="btn-danger hidden" type="button">Disable auto now</button>
+        </div>
+        <p id="modeCapLine" class="muted tiny"></p>
+        <div id="autoReadiness" class="auto-readiness" aria-label="Auto execution readiness">
+          <p class="kicker readiness-kicker">AUTO READINESS</p>
+          <ul class="readiness-list" id="autoReadinessList">
+            <li data-check="live"><i class="rdy-dot"></i><span>Live execution</span><b>—</b></li>
+            <li data-check="mode"><i class="rdy-dot"></i><span>Mode AUTO</span><b>—</b></li>
+            <li data-check="key"><i class="rdy-dot"></i><span>Scanner key</span><b>—</b></li>
+            <li data-check="window"><i class="rdy-dot"></i><span>Approval window</span><b>—</b></li>
+          </ul>
+          <p id="autoReadinessSummary" class="readiness-summary muted tiny">Wallet-sign default — auto requires all four green.</p>
+        </div>
+      </section>
+
+      <section class="rail-card" aria-label="Terms and live policy">
+        <p class="kicker">TERMS &amp; POLICY</p>
+        <p class="small">Live risk policy and the fixed controls live on the <a href="/terms">Terms page</a>.</p>
+        <p class="muted tiny">Fixed policy from the server — these values are not adjustable in this console.</p>
+      </section>
+
+      <div class="rail-video" aria-hidden="true">
+        <video class="rail-video-el" src="/videos/deck-flow.mp4" poster="/videos/deck-flow-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+        <div class="rail-video-cap">AMBIENT · DATA FLOW</div>
+      </div>
+      <p class="rail-foot muted tiny">Private control plane · No transaction is sent by page load or chat · Wallet login required — the desk opens only after wallet sign-in</p>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-pills">
+          <span id="networkPill" class="pill pill-unknown"><i></i><span id="networkPillText">NETWORK · UNKNOWN</span></span>
+          <span id="walletPill" class="pill pill-unknown" title="Browser wallet not connected">○ WALLET NOT CONNECTED</span>
+          <span id="modePill" class="pill">MODE · WALLET SIGN</span>
+          <span id="liveGatePill" class="pill pill-unknown">GATE · CHECKING…</span>
+        </div>
+        <div class="topbar-right">
+          <span id="lastUpdated" class="muted small">Waiting for first status check</span>
+          <span id="autoRefreshLine" class="muted small">Auto-refresh off</span>
+          <button id="settingsToggle" class="btn-ghost" type="button">⚙ Settings</button>
+          <button id="refreshButton" class="btn-primary" type="button"><span>↻</span> Refresh status</button>
+        </div>
+      </header>
+      <nav class="desk-tabs" role="tablist" aria-label="Desk pages">
+        <button class="desk-tab is-active" type="button" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview"><span class="tab-dot tab-dot-overview" aria-hidden="true"></span>Overview</button>
+        <button class="desk-tab" type="button" role="tab" id="tabbtn-liquidations" aria-controls="tab-liquidations" aria-selected="false" data-tab="liquidations"><span class="tab-dot tab-dot-lime" aria-hidden="true"></span>Liquidations</button>
+        <button class="desk-tab" type="button" role="tab" id="tabbtn-arbitrage" aria-controls="tab-arbitrage" aria-selected="false" data-tab="arbitrage"><span class="tab-dot tab-dot-cyan" aria-hidden="true"></span>Arbitrage</button>
+        <button class="desk-tab" type="button" role="tab" id="tabbtn-lending" aria-controls="tab-lending" aria-selected="false" data-tab="lending"><span class="tab-dot tab-dot-violet" aria-hidden="true"></span>Lending</button>
+        <button class="desk-tab" type="button" role="tab" id="tabbtn-team" aria-controls="tab-team" aria-selected="false" data-tab="team"><span class="tab-dot tab-dot-magenta" aria-hidden="true"></span>Agent Team</button>
+        <button class="desk-tab" type="button" role="tab" id="tabbtn-settings" aria-controls="tab-settings" aria-selected="false" data-tab="settings"><span class="tab-dot tab-dot-amber" aria-hidden="true"></span>Settings</button>
+      </nav>
+
+      <div class="tab-panel hidden" id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings">
+      <section class="panel settings-panel" id="settingsPanel" aria-label="Deck settings">
+        <div class="panel-head"><div><p class="kicker">YOUR DECK · DISPLAY &amp; ALERTS</p><h2>Deck settings</h2></div><button id="settingsClose" class="btn-ghost" type="button">Close</button></div>
+        <p class="muted small">These are your display preferences, saved in this browser. Profit minimums, fee caps, retained reserve, health factor and the 1-tx-per-cycle rule are fixed server policy and cannot be changed here.</p>
+        <div class="settings-grid">
+          <label>Density
+            <select id="settingDensity">
+              <option value="comfortable">Comfortable</option>
+              <option value="compact">Compact</option>
+            </select>
+          </label>
+          <label>Accent colour
+            <select id="settingAccent">
+              <option value="cyan">Cyan</option>
+              <option value="violet">Violet</option>
+              <option value="amber">Amber</option>
+              <option value="lime">Lime</option>
+              <option value="magenta">Magenta</option>
+            </select>
+          </label>
+          <label>Refresh / polling rate
+            <select id="settingPoll">
+              <option value="3000">Every 3 s</option>
+              <option value="5000" selected>Every 5 s</option>
+              <option value="10000">Every 10 s</option>
+              <option value="0">Paused</option>
+            </select>
+          </label>
+          <label>Highlight candidates with net profit above ($)
+            <input id="settingThreshold" type="number" min="0" step="1" value="50" inputmode="decimal" aria-label="Highlight candidates with net profit above this many dollars">
+          </label>
+          <label class="check-row-set"><input id="settingAlert" type="checkbox" checked> Banner + sound when a new proposal arrives</label>
+          <label class="check-row-set"><input id="settingShowDiscussion" type="checkbox" checked> Show workers' discussion panel</label>
+          <label class="check-row-set"><input id="settingShowOps" type="checkbox" checked> Show Operations Room</label>
+          <label class="check-row-set"><input id="settingMotion" type="checkbox"> Reduce motion (pause videos)</label>
+        </div>
+        <div class="mode-panel-buttons">
+          <button id="settingsReset" class="btn-ghost" type="button">Reset to defaults</button>
+        </div>
+        <p class="muted tiny settings-note">Saved automatically in this browser (localStorage). Nothing here changes execution policy.</p>
+      </section>
+      <section id="settingsAdvancedMount" class="settings-advanced-grid" aria-label="Advanced operations settings"></section>
+      <section class="panel settings-reference">
+        <div class="panel-head"><div><p class="kicker">SECURITY BOUNDARIES</p><h2>What settings cannot change</h2></div></div>
+        <p class="muted small">The dashboard can change display preferences only. Transaction limits, approved contracts and assets, wallet authorization, signer custody, execution gates and chain configuration remain server-enforced policy. Agent conversations and research tasks cannot approve or submit transactions.</p>
+      </section>
+      </div>
+
+      <div id="proposalAlert" class="proposal-alert hidden" role="alert">
+        <span>⚡ New transaction proposal awaiting your approval.</span>
+        <button id="proposalAlertGo" class="btn-primary" type="button">Review proposal ↓</button>
+        <button id="proposalAlertDismiss" class="btn-ghost" type="button">Dismiss</button>
+      </div>
+
+      <div class="tab-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
+      <!-- Hero band: video-led, full-bleed; text sits on a solid overlay, never on raw video. -->
+      <section class="hero">
+        <div class="hero-video-wrap" aria-hidden="true">
+          <video id="heroVideo" class="hero-video" src="/videos/deck-hero.mp4" poster="/videos/deck-hero-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+          <div class="hero-video-fallback"></div>
+          <div class="hero-overlay"></div>
+        </div>
+        <div class="hero-content">
+          <div>
+            <p class="kicker">BASE MAINNET · LIVE OPERATIONS</p>
+            <h1>Flashloan.Click — agentic finance at its best</h1>
+            <p class="muted hero-sub">AI trading bot on the Base Mainnet blockchain.</p>
+          </div>
+          <div class="hero-gate" aria-label="Execution gate state">
+            <span class="hero-gate-label">EXECUTION GATE</span>
+            <strong id="heroGateState">CHECKING…</strong>
+            <span id="heroGateDetail" class="muted tiny">Live policy loading from /api/status</span>
+          </div>
+        </div>
+        <!-- Telemetry ticker: live data front and center. -->
+        <div class="ticker" aria-label="Monitor heartbeat">
+          <div class="tick"><span>SCANNER</span><strong id="hbStatus">—</strong><em id="hbAge" class="muted tiny">No snapshot loaded</em></div>
+          <div class="tick"><span>LATEST BLOCK</span><strong id="hbLatest">—</strong><em class="muted tiny">Base mainnet</em></div>
+          <div class="tick"><span>INDEXED BLOCK</span><strong id="hbIndexed">—</strong><em class="muted tiny">scanner checkpoint</em></div>
+          <div class="tick"><span>BLOCK LAG</span><strong id="hbLag">—</strong><em id="hbLagDetail" class="muted tiny">latest − indexed</em></div>
+          <div class="tick"><span>CYCLE</span><strong id="hbCycle">—</strong><em id="hbCycleDetail" class="muted tiny">monitor cycle id</em></div>
+          <div class="tick"><span>LAST SCAN</span><strong id="hbLastScan">—</strong><em id="hbLastScanDetail" class="muted tiny">—</em></div>
+          <div class="tick tick-wide"><span>BORROWERS &amp; COUNTERS</span><strong id="hbCounters" class="counters-line">No counters reported</strong></div>
+        </div>
+      </section>
+
+
+      <!-- Mode-switch panel (hidden until opened). Enabling AUTO needs the operator wallet + a click. -->
+      <section id="modePanel" class="panel mode-panel hidden" aria-label="Execution mode switch">
+        <div class="panel-head"><div><p class="kicker">EXECUTION MODE</p><h2>Switch execution mode</h2></div><button id="modePanelClose" class="btn-ghost" type="button">Close</button></div>
+        <p class="muted small">Default mode is <strong>manual (wallet sign)</strong>: every transaction needs per-transaction approval and a signature in your browser wallet. Auto mode is opt-in and off by default.</p>
+        <div class="auto-warning">
+          <strong>Warning — what AUTO does.</strong>
+          <p>In AUTO mode the scanner auto-executes qualifying opportunities <strong>without per-transaction wallet approval</strong>. The scanner's local process signs and broadcasts with its locally held key. You hand the key to the Worker once through the password field below — it is never displayed, never logged, and the Worker stores it only until the scanner claims it once, then deletes its copy. The same policy gates still apply (gross / net floors, fee caps, retained reserve, 1 tx per cycle) plus a daily cap. You can turn it off at any time with “Disable auto now”, which takes effect on the next prep decision.</p>
+          <p class="muted tiny">Auto executions are capped per day and every auto execution is logged in the Operations Room with an AUTO badge.</p>
+        </div>
+        <p class="muted small">Enabling AUTO needs the operator wallet + an explicit click — no token, no typed phrase. The server refuses the change from any other wallet.</p>
+        <div class="mode-panel-buttons">
+          <button id="enableAutoButton" class="btn-danger" type="button" disabled>Enable AUTO execution</button>
+          <button id="switchManualButton" class="btn-ghost" type="button">Switch to wallet sign</button>
+        </div>
+        <p id="modePanelError" class="form-error" role="alert"></p>
+        <div id="autoKeySection" class="auto-key-section">
+          <strong>Auto-mode key — one-time handoff.</strong>
+          <p class="auto-key-warning">The desk requires wallet login, and only the operator wallet can hand off a key. Your key is sent to the Worker only as a one-time handoff, stored only in the Executor's state, and deleted the moment the scanner claims it once. It is never displayed, never logged, and never leaves the scanner after that. Auto execution cannot fire until the scanner reports it holds the key.</p>
+          <label class="approval-label" for="autoKeyInput">Operator private key for scanner auto-sign (0x + 64 hex — never exposed by WalletConnect; paste once for handoff)</label>
+          <input id="autoKeyInput" class="approval-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…">
+          <div class="mode-panel-buttons">
+            <button id="submitAutoKeyButton" class="btn-danger" type="button">Send key to Worker</button>
+            <button id="removeAutoKeyButton" class="btn-ghost hidden" type="button">Remove key</button>
+          </div>
+          <p id="autoKeyState" class="muted small">No auto key stored.</p>
+          <p id="autoKeyError" class="form-error" role="alert"></p>
+        </div>
+      </section>
+
+
+      <!-- Agent cards -->
+      <section class="agents-grid" aria-label="Agent team">
+        <article class="agent-card">
+          <div class="agent-head"><div class="agent-icon manager-icon">✦</div><div><p class="kicker">AGENT 01</p><h2>Manager AI</h2></div><span id="managerStatus" class="status-chip neutral">READY</span></div>
+          <p>Your conversational operations lead. It reads both worker states, summarizes evidence, and coordinates requested tasks. It cannot authorize a transaction.</p>
+          <div class="agent-activity"><span id="managerLastActivity">Last activity: —</span><span id="managerLastError" class="agent-error"></span></div>
+          <p class="agent-assignment muted small" id="managerAssignment">No active direction.</p>
+          <div class="agent-footer"><span>Workers AI · Persistent Agent state</span><span class="role-tag">COORDINATOR</span></div>
+        </article>
+        <article class="agent-card">
+          <div class="agent-head"><div class="agent-icon monitor-icon">⌁</div><div><p class="kicker">AGENT 02</p><h2>Blockchain Monitor</h2></div><span id="monitorStatus" class="status-chip neutral">NOT CONNECTED</span></div>
+          <p>Consumes your scanner adapter, watches Aave borrower health, reserve positions, liquidation eligibility, and candidate economics.</p>
+          <div class="agent-activity"><span id="monitorLastActivity">Last activity: —</span><span id="monitorLastError" class="agent-error"></span></div>
+          <p class="agent-assignment muted small" id="monitorAssignment">No assignment — idle.</p>
+          <div class="agent-actions">
+            <button id="rerunScanButtonAgent" class="btn-scan" type="button">↻ Rerun scan</button>
+            <span id="scanRequestStateAgent" class="muted tiny">Monitor live — press Rerun scan to trigger a fresh cycle.</span>
+          </div>
+          <div class="agent-footer"><span>Read-only · Base / Aave V3</span><span class="role-tag">DISCOVERY</span></div>
+        </article>
+        <article class="agent-card">
+          <div class="agent-head"><div class="agent-icon executor-icon">ϟ</div><div><p class="kicker">AGENT 03</p><h2>Transaction Executor</h2></div><span id="executorStatus" class="status-chip neutral">—</span></div>
+          <p>Browser-wallet signer model: a proposal is approved per transaction, then signed in your wallet. In auto mode the key is handed off once through the console (never displayed) and held by the scanner.</p>
+          <div class="agent-activity"><span id="executorLastActivity">Last activity: —</span><span id="executorLastError" class="agent-error"></span></div>
+          <p class="agent-assignment muted small" id="executorAssignment">No assignment — idle.</p>
+          <div class="agent-footer"><span>Key handoff only — never stored in this project</span><span class="role-tag">EXECUTION GATE</span></div>
+        </article>
+      </section>
+
+      <section class="panel mcp-connector-panel" id="mcpConnectorPanel" aria-label="MCP connector setup">
+        <div class="panel-head">
+          <div>
+            <p class="kicker">AI CLIENT INTEGRATION · MCP</p>
+            <h2>Connect an AI assistant</h2>
+          </div>
+          <span id="mcpCredentialChip" class="status-chip neutral">NOT CONFIGURED</span>
+        </div>
+        <p class="muted small">Available to the configured operator wallet. Connect ChatGPT or another compatible MCP client to this command center. The connection is read-only: it can inspect agent health, scan freshness, discussions, tasks, strategy findings, and audit events. It cannot approve, sign, or send transactions.</p>
+        <div class="mcp-connection-grid">
+          <label for="mcpEndpoint">Remote MCP server URL
+            <input id="mcpEndpoint" type="url" readonly value="https://flashloan.click/mcp" spellcheck="false">
+          </label>
+          <label for="mcpConnectionLabel">Connection name
+            <input id="mcpConnectionLabel" type="text" maxlength="60" value="Flashloan.Click" placeholder="Name this connection">
+          </label>
+          <label for="mcpTokenOutput">Bearer access token <span class="muted tiny">(shown once after generation)</span>
+            <input id="mcpTokenOutput" type="text" readonly autocomplete="off" spellcheck="false" placeholder="Generate a connection token below">
+          </label>
+        </div>
+        <div class="mcp-actions">
+          <button id="mcpGenerateButton" class="btn-primary" type="button">Generate connection token</button>
+          <button id="mcpCopyEndpointButton" class="btn-ghost" type="button">Copy server URL</button>
+          <button id="mcpCopyTokenButton" class="btn-ghost" type="button" disabled>Copy token</button>
+          <button id="mcpRevealTokenButton" class="btn-ghost" type="button" disabled>Show token</button>
+          <button id="mcpRevokeButton" class="btn-danger hidden" type="button">Revoke token</button>
+        </div>
+        <p id="mcpCredentialStatus" class="muted small" role="status" aria-live="polite">Loading your MCP connection status…</p>
+        <div class="mcp-instructions">
+          <strong>Connect from ChatGPT when your plan supports custom MCP servers:</strong>
+          <ol>
+            <li>In ChatGPT on the web, open Plugins, select <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
+            <li>Enter <strong>https://flashloan.click/mcp</strong> as the public HTTPS server URL.</li>
+            <li>Choose Bearer authentication and paste the token generated above.</li>
+            <li>Review the listed read-only tools, then create and test the connection.</li>
+          </ol>
+          <p class="muted tiny">Custom MCP connections are available on supported paid plans. Pro currently supports read/fetch access; Business and Enterprise/Edu have full MCP controls. Only the configured operator wallet can create or revoke this site's token. The token is stored as a hash and shown once. It is separate from wallet login and transaction approval.</p>
+        </div>
+      </section>
+
+            <article class="panel discussion-panel" id="discussionPanel" aria-label="Workers discussion">
+              <div class="panel-head"><div><p class="kicker">WORKERS' DISCUSSION · AGENT-TO-AGENT</p><h2>Monitor × Executor</h2></div><span id="discussionCount" class="count-pill">0 MESSAGES</span></div>
+              <div class="disc-ambient-strip" aria-hidden="true">
+                <video src="/videos/ops-room-ambient.mp4" poster="/videos/ops-room-poster.webp" autoplay muted loop playsinline preload="metadata"></video>
+                <div class="disc-ambient-fallback"></div>
+              </div>
+              <p class="muted small">The two workers talk plans and updates here while you watch. <span id="discussionStatus">Thread loading…</span></p>
+              <p class="muted small live-chain-line" id="liveChainLine" aria-live="polite">Live chain: loading…</p>
+              <div class="disc-legend" aria-hidden="true"><span class="disc-tag disc-cyan">MON · MONITOR</span><span class="disc-tag disc-amber">EXE · EXECUTOR</span><span class="disc-tag disc-violet">MGR · MANAGER</span></div>
+              <div id="discussionMessages" class="discussion-messages" aria-live="polite">
+                <div class="disc-empty" id="discussionEmpty"><p>Monitor is indexing Base — first scan cycle still running. The thread fills as scans complete.</p><p>Executor is awaiting the first proposal.</p></div>
+              </div>
+              <div class="disc-controls" role="group" aria-label="Discussion thread controls">
+                <button id="discFilterAll" class="btn-ghost active" type="button">All speakers</button>
+                <button id="discFilterMonitor" class="btn-ghost" type="button">Monitor only</button>
+                <button id="discFilterExecutor" class="btn-ghost" type="button">Executor only</button>
+                <button id="discPause" class="btn-ghost" type="button" aria-pressed="false">Pause thread</button>
+                <button id="discLatest" class="btn-ghost" type="button">Jump to latest ↓</button>
+              </div>
+              <div class="quick-prompts discussion-prompts"><button type="button" data-discussion-prompt="What did the latest scan find?">Latest scan findings</button><button type="button" data-discussion-prompt="Are any candidates passing simulation right now?">Any candidates passing?</button><button type="button" data-discussion-prompt="What should we be watching next?">What should we watch next?</button></div>
+              <form id="discussionForm" class="chat-form discussion-compose">
+                <input id="discussionInput" maxlength="2000" autocomplete="off" placeholder="Join the workers' discussion…" aria-label="Message Monitor and Executor">
+                <button class="send-button" type="submit" aria-label="Send to workers">➤</button>
+              </form>
+              <p id="discussionPromptStatus" class="muted tiny" aria-live="polite">Your prompt starts one bounded Monitor → Executor discussion. It can never authorize an execution.</p>
+              <p class="muted tiny">Polls every 5 s with the rest of the deck. Only messages the agents actually posted appear here — nothing is scripted.</p>
+              <!-- Strategy reporting for the transcript (Phase 9): factual
+                   one-line summaries computed in the browser from
+                   /api/strategies — labelled as a dashboard summary, NOT
+                   as an agent message, so no AI report can impersonate
+                   an operator or a worker. -->
+              <div id="strategyReportFeed" class="strategy-report-feed" aria-label="Strategy report summary">
+                <p class="kicker">STRATEGY REPORT · DASHBOARD SUMMARY, NOT AN AGENT MESSAGE</p>
+                <div id="strategyReportLines"><p class="muted small">Loading strategy summary…</p></div>
+              </div>
+              <!-- Thread memory (learning loop): ideas, hypotheses, and
+                   lessons the agents raise in chat, carried across
+                   cycles. Open ideas are labelled as hypotheses with
+                   their test criteria — never as facts. -->
+              <div id="threadMemoryFeed" class="thread-memory-feed" aria-label="Agent ideas and lessons">
+                <p class="kicker">THREAD MEMORY · IDEAS THE AGENTS CARRY ACROSS CYCLES</p>
+                <div id="threadMemoryLines"><p class="muted small">Loading agent ideas…</p></div>
+              </div>
+            </article>
+
+      <!-- ============ COMMUNITY CHAT (owner direction 2026-12-02) ============ -->
+      <!-- The public thread: every logged-in wallet can post, the
+           Manager reads it and answers in it. Idea sharing, user
+           communication, instructions and guidance. Chat is
+           conversation only — it can never approve, execute, sign,
+           or change a safeguard, gate, cap, or allowlist. Messages
+           are visible to every logged-in wallet; a user's message
+           shows only their shortened address. -->
+      <article class="panel community-panel" id="communityPanel" aria-label="Community chat">
+        <div class="panel-head"><div><p class="kicker">COMMUNITY CHAT · EVERYONE LOGGED IN</p><h2>Community</h2></div><span id="communityCount" class="count-pill">0 MESSAGES</span></div>
+        <p class="muted small">Talk with other users and the agents here — share ideas, ask for guidance, or pass the Manager an instruction. The Manager reads this thread and answers here. <span id="communityStatus">Thread loading…</span></p>
+        <div id="communityMessages" class="discussion-messages" aria-live="polite">
+          <div class="disc-empty" id="communityEmpty"><p>No community messages yet — be the first to share an idea or ask a question.</p></div>
+        </div>
+        <form id="communityForm" class="chat-form discussion-compose">
+          <input id="communityInput" maxlength="2000" autocomplete="off" placeholder="Share an idea or ask the community…" aria-label="Message the community">
+          <button class="send-button" type="submit" aria-label="Send to community">➤</button>
+        </form>
+        <p class="muted tiny">Polls every 5 s with the rest of the deck. Messages are visible to every logged-in wallet — your address shows shortened. The Manager's replies here are real AI answers, never scripted.</p>
+      </article>
+
+      <!-- ============ STRATEGY DIRECTOR (Phase 9, slimmed) ============ -->
+      <!-- Director + controls only. The three strategy cards live on
+           their own pages (Liquidations / Arbitrage / Lending) and each
+           tab carries its own filtered history. Every number comes from
+           GET /api/strategies, GET /api/status, or GET /api/director.
+           Values the backend does not report render as "Not reported"
+           — never as zero, never invented. Estimates are labelled
+           ESTIMATED and are never realized profit. -->
+      <section class="strategy-desk" id="strategyDesk" aria-label="Strategy Director">
+        <div class="strategy-desk-head">
+          <div>
+            <p class="kicker">STRATEGY DIRECTOR · LIVE FROM /api/director</p>
+            <h2>Strategy Director</h2>
+            <p class="muted small">The Manager's recommended priority across all three strategies, with the evidence it used. The strategy cards live on their own pages — Liquidations, Arbitrage, Lending. The Director recommends; the Executor's deterministic gates still decide every transaction. <span id="strategyDeskState">Loading strategy data…</span></p>
+          </div>
+          <button id="deskRefreshButton" class="btn-ghost" type="button">↻ Refresh desk</button>
+        </div>
+
+        <div class="desk-hero-strip" aria-hidden="true">
+          <video src="/videos/desk-brain-hero.mp4" poster="/videos/desk-brain-poster.webp" autoplay muted loop playsinline preload="metadata"></video>
+          <div class="desk-hero-fallback"></div>
+          <div class="desk-hero-cap">THE DESK'S BRAIN · LIVE</div>
+        </div>
+
+
+        <div class="desk-grid">
+          <article class="panel director-panel" id="directorPanel" aria-label="Strategy Director">
+            <div class="panel-head"><div><p class="kicker">AI STRATEGY DIRECTOR · MANAGER</p><h2>Strategy Director</h2></div><span class="status-chip neutral">RECOMMENDATION</span></div>
+            <p class="muted small">The Manager's recommended priority, with the evidence it used. A recommendation is never an execution authorization and never a claim that a trade happened.</p>
+            <div id="directorBody"><div class="disc-empty"><p>Loading Director decision…</p></div></div>
+          </article>
+
+          <article class="panel strategy-controls-panel" id="strategyControlsPanel" aria-label="Strategy security and controls">
+            <div class="panel-head"><div><p class="kicker">SECURITY &amp; CONTROLS · OPERATOR</p><h2>Strategy controls</h2></div><span class="status-chip neutral">READ-ONLY UNLESS NOTED</span></div>
+            <p class="muted small">Viewing needs a wallet login. Anything that changes execution needs the operator wallet — an explicit click plus a wallet signature — and execution permissions are never toggleable from this dashboard.</p>
+            <div id="strategyControlsBody"><p class="muted small">Loading controls…</p></div>
+            <div class="desk-controls-actions">
+              <button id="deskEmergencyPause" class="btn-danger" type="button">Emergency pause — disable AUTO now</button>
+              <button id="deskReviewProposals" class="btn-ghost" type="button">Review proposals ↓</button>
+            </div>
+            <p class="muted tiny">Emergency pause calls the existing kill switch (POST /api/executor/auto/disable). It stops AUTO execution only — discovery keeps running, and manual wallet-sign approval is unaffected.</p>
+            <div class="timed-approval" id="timedApproval">
+              <h3>Timed auto-approval</h3>
+              <p class="muted small">Auto-approval only runs inside a timed window — 1 hour or 4 hours, never longer. A window waives only the per-transaction manual approval: deterministic validation, gates, caps, and the daily limit still apply to every proposal. When the window lapses, approvals return to manual immediately.</p>
+              <p id="autoWindowStatus" class="muted small">No timed window is live — approvals need the operator, one at a time.</p>
+              <p class="muted small">Starting a window needs the operator wallet + a click — no token, no typed phrase. AUTO mode must already be on.</p>
+              <div class="timed-approval-buttons">
+                <button id="window1hButton" class="btn-ghost" type="button" disabled>Approve all for 1 hour</button>
+                <button id="window4hButton" class="btn-ghost" type="button" disabled>Approve all for 4 hours</button>
+                <button id="windowCancelButton" class="btn-ghost hidden" type="button">End window early</button>
+              </div>
+              <p id="autoWindowState" class="muted tiny" aria-live="polite"></p>
+            </div>
+          </article>
+          <article class="panel tasks-panel" id="tasksPanel" aria-label="Agent tasks">
+            <div class="panel-head"><div><p class="kicker">TASKS · MANAGER → WORKERS</p><h2>Agent tasks</h2></div><span class="status-chip neutral">LIVE</span></div>
+            <p class="muted small">Delegated work with its status, progress, and report. Tasks are analysis, validation, and discussion only — a task never authorizes a transaction.</p>
+            <div id="tasksBody"><div class="disc-empty"><p>Loading tasks…</p></div></div>
+          </article>
+        </div>
+
+      </section>
+
+      </div>
+
+      <!-- ============ STRATEGY PAGES ============ -->
+      <!-- Each strategy gets its own page: a video hero, its live
+           strategy card, and its own history. The Overview tab keeps
+           the Strategy Director and the workers' discussion showcase;
+           the liquidation workflow (journey, state strip, candidates,
+           approval, transaction history) lives on the Liquidations
+           page. The shared panels below (wallet, account, Manager
+           control, Operations Room) stay visible on every page, and
+           the Manager chat is a popup on every page. -->
+      <div class="tab-panel hidden" id="tab-liquidations" role="tabpanel" aria-labelledby="tabbtn-liquidations">
+        <section class="tab-hero tab-hero-lime" aria-label="Liquidations">
+          <div class="tab-hero-video" aria-hidden="true">
+            <video src="/videos/tab-liquidations.mp4" poster="/videos/tab-liquidations-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="tab-hero-fallback"></div>
+            <div class="tab-hero-overlay"></div>
+          </div>
+          <div class="tab-hero-content">
+            <div>
+              <p class="kicker">STRATEGY 01 · AAVE V3 · BASE MAINNET</p>
+              <h2>Liquidations</h2>
+              <p class="muted">Undercollateralized Aave borrowers, found by the scanner, verified by simulation, approved by you.</p>
+            </div>
+          </div>
+        </section>
+        <div id="tabCard-aave_liquidation" class="tab-card-slot" aria-live="polite"></div>
+      <!-- The journey: 1 Connect wallet → 2 Monitor live → 3 Review candidates → 4 Approve & sign → 5 Verify. -->
+      <section class="journey" aria-label="How a liquidation flows through this deck">
+        <div class="journey-head"><p class="kicker">THE FLOW · FIVE STEPS, IN ORDER</p><h2>From wallet to verified liquidation</h2></div>
+        <div class="journey-steps" id="journeySteps">
+          <button class="journey-step" type="button" data-step="1" data-target="walletPanel"><img src="/images/journey-wallet.jpg" alt="Glowing digital wallet illustration"><span class="journey-step-body"><span class="journey-num">STEP 1</span><strong>Connect wallet</strong><p>Browser wallet on Base 8453. Sign the login message to open the desk.</p><span class="journey-state" data-state>NOT CONNECTED</span></span></button>
+          <button class="journey-step" type="button" data-step="2" data-target="opsRoom"><img src="/images/journey-monitor.jpg" alt="Radar scanner over a network of blockchain nodes"><span class="journey-step-body"><span class="journey-num">STEP 2</span><strong>Monitor live</strong><p>Scanner indexes Base and watches Aave borrower health.</p><span class="journey-state" data-state>NOT CONNECTED</span></span></button>
+          <button class="journey-step" type="button" data-step="3" data-tab="liquidations" data-target="candidatesPanel"><img src="/videos/deck-scan-poster.jpg" alt="Scan grid poster"><span class="journey-step-body"><span class="journey-num">STEP 3</span><strong>Review candidates</strong><p>Only liquidatable borrowers that pass simulation and floors.</p><span class="journey-state" data-state>NO CANDIDATES</span></span></button>
+          <button class="journey-step" type="button" data-step="4" data-tab="liquidations" data-target="approvalPanel"><img src="/images/journey-approve.jpg" alt="Pen signing a digital contract with a golden seal"><span class="journey-step-body"><span class="journey-num">STEP 4</span><strong>Approve &amp; sign</strong><p>Click Approve, then sign the exact transaction in your wallet.</p><span class="journey-state" data-state>NO PROPOSAL</span></span></button>
+          <button class="journey-step" type="button" data-step="5" data-tab="liquidations" data-target="txHistoryPanel"><img src="/images/journey-verify.jpg" alt="Glowing checkmark in a shield over blockchain blocks"><span class="journey-step-body"><span class="journey-num">STEP 5</span><strong>Verify</strong><p>Receipt + SnipeExecuted check before anything counts as done.</p><span class="journey-state" data-state>NOTHING YET</span></span></button>
+        </div>
+      </section>
+
+      <!-- Live state strip: monitor-connected vs not-connected unmistakable at a glance. -->
+      <section class="state-strip" aria-label="Live state">
+        <article class="state-card" data-agent="monitor"><span class="state-label">MONITOR AGENT</span><strong id="monitorMetric">NOT CONNECTED</strong><span id="monitorSub" class="muted tiny">Scanner adapter not configured</span><button id="rerunScanButton" class="btn-scan" type="button">↻ Rerun scan</button><span id="scanRequestState" class="muted tiny">Monitor live — press Rerun scan to trigger a fresh cycle.</span></article>
+        <article class="state-card"><span class="state-label">LATEST BASE BLOCK</span><strong id="blockMetric">—</strong><span id="indexSub" class="muted tiny">Index checkpoint unavailable</span></article>
+        <article class="state-card"><span class="state-label">CURRENT CANDIDATES</span><strong id="candidateMetric">—</strong><span id="candidateSub" class="muted tiny">No live snapshot loaded</span></article>
+        <article class="state-card state-executor"><span class="state-label">EXECUTOR AGENT</span><strong id="executorMetric">—</strong><span id="executorSub" class="muted tiny">No executor state loaded</span></article>
+      </section>
+        <article class="panel candidates-panel" id="candidatesPanel">
+          <div class="panel-head"><div><p class="kicker">STEP 3 · MONITOR SNAPSHOT</p><h2>Liquidation candidates</h2></div><span id="candidateCount" class="count-pill">0 CANDIDATES</span></div>
+          <p class="muted small">Only data received from the connected monitor adapter is shown. Empty state is not sample or simulated market data. <span id="candidateSnapshotState">Monitor adapter not connected.</span></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Borrower</th><th>Health factor</th><th>Collateral</th><th>Debt</th><th>Repay</th><th>Flash premium</th><th>Gross</th><th>Net</th><th>Gas / fees</th><th>Source block</th><th>Simulation</th><th>Freshness</th><th>Detail</th></tr></thead>
+              <tbody id="candidateRows"><tr><td colspan="13" class="empty-cell"><img class="empty-art" src="/images/journey-monitor.jpg" alt="Scanner illustration"><br>Monitor adapter not connected. No live candidates loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="policy-strip"><span>MIN GROSS <strong id="stripMinGross">—</strong></span><span>MIN NET <strong id="stripMinNet">—</strong></span><span>MAX TX / CYCLE <strong id="stripMaxTx">—</strong></span><span>MAX FEE <strong id="stripMaxFee">—</strong></span><span>RETAINED RESERVE <strong id="stripReserve">—</strong></span></div>
+          <div class="watchlist" id="watchlistSection">
+            <div class="watchlist-head"><h3>Watching <span id="watchlistCount">0</span> near-liquidation borrowers</h3><span id="watchlistState" class="muted tiny">Health factor 1.00 – 1.15 · not liquidatable yet</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Borrower</th><th>Health factor</th><th>Debt</th><th>Collateral</th><th>Source block</th></tr></thead>
+                <tbody id="watchlistRows"><tr><td colspan="5" class="empty-cell">No borrowers under watch.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <aside id="candidateDrawer" class="candidate-drawer hidden" aria-label="Candidate detail">
+            <div class="drawer-head"><h3 id="drawerTitle">Candidate detail</h3><button id="drawerClose" class="btn-ghost" type="button">Close</button></div>
+            <div id="drawerBody"></div>
+          </aside>
+        </article>
+        <article class="panel approval-panel" id="approvalPanel">
+          <div class="panel-head"><div><p class="kicker">STEP 4 · HUMAN-IN-THE-LOOP · ONE TRANSACTION ONLY</p><h2>Execution approval</h2></div><span id="approvalStatus" class="status-chip neutral">NO PROPOSAL</span></div>
+          <div id="approvalBody" class="approval-empty"><div class="lock-symbol">▣</div><div><strong>No transaction proposal</strong><p>Proposals arrive from the scanner when a candidate passes fresh simulation and exact economics checks. There is no manual prepare step — the scanner pushes proposals to this console.</p></div></div>
+          <p id="approvalError" class="form-error" role="alert"></p>
+          <div class="approval-note">Approval here covers <strong>this one transaction only</strong>. It does not approve future transactions. You will still confirm in your wallet.</div>
+        </article>
+        <section class="panel tx-history-panel" id="txHistoryPanel" aria-label="Transaction history">
+          <div class="panel-head"><div><p class="kicker">STEP 5 · EXECUTION HISTORY · VERIFIED ONLY</p><h2>Transaction history</h2></div><span id="txHistoryCount" class="count-pill">0 RECORDED</span></div>
+          <div class="tx-video-strip" aria-hidden="true">
+            <video src="/videos/deck-verify.mp4" poster="/videos/deck-verify-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="tx-video-fallback"></div>
+            <div class="tx-video-cap">VERIFY · RECEIPT + SNIPEEXECUTED</div>
+          </div>
+          <p class="muted small">Prepared → approved → submitted → pending → mined / reverted → realized profit. “Submitted” is never presented as a successful liquidation — only a verified receipt counts.</p>
+          <div id="txHistoryBody"><p class="empty-cell">No transactions recorded yet.</p></div>
+        </section>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-arbitrage" role="tabpanel" aria-labelledby="tabbtn-arbitrage">
+        <section class="tab-hero tab-hero-cyan" aria-label="Arbitrage">
+          <div class="tab-hero-video" aria-hidden="true">
+            <video src="/videos/tab-arbitrage.mp4" poster="/videos/tab-arbitrage-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="tab-hero-fallback"></div>
+            <div class="tab-hero-overlay"></div>
+          </div>
+          <div class="tab-hero-content">
+            <div>
+              <p class="kicker">STRATEGY 02 · DEX ARBITRAGE · BASE MAINNET</p>
+              <h2>Arbitrage</h2>
+              <p class="muted">Same pair, different venues, one flash loan — buy low, sell high, hold no inventory.</p>
+            </div>
+          </div>
+        </section>
+        <div id="tabCard-dex_arbitrage" class="tab-card-slot" aria-live="polite"></div>
+        <article class="panel tab-explainer" aria-label="About DEX arbitrage">
+          <div class="panel-head"><div><p class="kicker">HOW IT WORKS</p><h2>About arbitrage</h2></div></div>
+          <p class="muted small">The scanner watches the same pairs across venues and flags a route when the buy price on one venue sits below the sell price on another by more than fees and the floors. A flash loan funds the buy and the sell in one transaction, so no inventory is held.</p>
+          <div class="venue-chips">
+            <span class="venue-chip">Uniswap V3</span>
+            <span class="venue-chip">PancakeSwap V3</span>
+            <span class="venue-chip">Aerodrome Slipstream</span>
+            <span class="venue-chip">Aerodrome V2</span>
+          </div>
+          <p class="muted tiny">SushiSwap is excluded from this strategy entirely. Qualifying routes can be prepared when DEX arbitrage execution is enabled on the Worker; every transaction still passes policy gates and either wallet-sign or timed auto-approval.</p>
+        </article>
+        <section class="panel strategy-opps-panel" id="arbOppsPanel" aria-label="Arbitrage opportunities">
+          <div class="panel-head"><div><p class="kicker">LIVE OPPORTUNITIES · SCANNER CANDIDATES</p><h2>Arbitrage opportunities</h2></div><span id="arbOppsCount" class="count-pill">0 OPPORTUNITIES</span></div>
+          <p class="muted small">Live routes the scanner is watching, from the monitor snapshot. Only routes that pass simulation and the floors can become proposals.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Pair</th><th>Buy venue</th><th>Sell venue</th><th>Est. gross</th><th>Est. net</th><th>Simulation</th><th>Quote age</th></tr></thead>
+              <tbody id="arbOppsRows"><tr><td colspan="7" class="empty-cell">No arbitrage opportunities reported yet.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel strategy-opps-panel" id="pricesPanel" aria-label="Live per-DEX price boards">
+          <div class="panel-head"><div><p class="kicker">LIVE DEX BOARDS · BASE MAINNET · DEXSCREENER</p><h2>Per-DEX token prices</h2></div><span id="pricesUpdated" class="count-pill">—</span></div>
+          <p class="muted small">Each monitored venue gets its own table of the same ~10 popular Base tokens. Price and liquidity come from the highest-liquidity matching pool for that exact token contract on that venue. A dash means no qualifying pool was returned. These are indexed spot prices — not executable quotes or an arbitrage signal by themselves.</p>
+          <div class="dex-price-boards" id="dexPriceBoards">
+            <article class="dex-price-board panel-inset" data-venue="uniswap">
+              <div class="panel-head tight"><div><p class="kicker">VENUE 01</p><h3>Uniswap V3</h3></div></div>
+              <div class="table-wrap"><table class="comparison-table dex-token-table"><thead><tr><th>Token</th><th>Price (USD)</th><th>Liquidity</th><th>24h volume</th><th>Pair</th></tr></thead><tbody id="dexPriceRows-uniswap"><tr><td colspan="5" class="empty-cell">Loading…</td></tr></tbody></table></div>
+            </article>
+            <article class="dex-price-board panel-inset" data-venue="pancakeswap">
+              <div class="panel-head tight"><div><p class="kicker">VENUE 02</p><h3>PancakeSwap V3</h3></div></div>
+              <div class="table-wrap"><table class="comparison-table dex-token-table"><thead><tr><th>Token</th><th>Price (USD)</th><th>Liquidity</th><th>24h volume</th><th>Pair</th></tr></thead><tbody id="dexPriceRows-pancakeswap"><tr><td colspan="5" class="empty-cell">Loading…</td></tr></tbody></table></div>
+            </article>
+            <article class="dex-price-board panel-inset" data-venue="aerodrome_slipstream">
+              <div class="panel-head tight"><div><p class="kicker">VENUE 03</p><h3>Aerodrome Slipstream</h3></div></div>
+              <div class="table-wrap"><table class="comparison-table dex-token-table"><thead><tr><th>Token</th><th>Price (USD)</th><th>Liquidity</th><th>24h volume</th><th>Pair</th></tr></thead><tbody id="dexPriceRows-aerodrome_slipstream"><tr><td colspan="5" class="empty-cell">Loading…</td></tr></tbody></table></div>
+            </article>
+            <article class="dex-price-board panel-inset" data-venue="aerodrome_v2">
+              <div class="panel-head tight"><div><p class="kicker">VENUE 04</p><h3>Aerodrome V2</h3></div></div>
+              <div class="table-wrap"><table class="comparison-table dex-token-table"><thead><tr><th>Token</th><th>Price (USD)</th><th>Liquidity</th><th>24h volume</th><th>Pair</th></tr></thead><tbody id="dexPriceRows-aerodrome_v2"><tr><td colspan="5" class="empty-cell">Loading…</td></tr></tbody></table></div>
+            </article>
+          </div>
+          <div class="panel-head" style="margin-top:1.25rem"><div><p class="kicker">CROSS-VENUE GAP</p><h3>Same tokens, side by side</h3></div></div>
+          <p class="muted small">Spot gap highlights where the same token trades at different indexed prices across venues. Useful context for arb research — not a trade signal by itself.</p>
+          <div class="table-wrap price-comparison-wrap">
+            <table class="comparison-table price-comparison-table">
+              <thead><tr><th>#</th><th>Token</th><th>Uniswap V3</th><th>PancakeSwap V3</th><th>Aerodrome Slipstream</th><th>Aerodrome V2</th><th>Spot gap</th></tr></thead>
+              <tbody id="priceComparisonRows"><tr><td colspan="7" class="empty-cell">Loading live cross-DEX prices…</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted tiny">Updated every 30 seconds. Missing pools stay blank rather than zero. SushiSwap is excluded from this strategy.</p>
+        </section>
+        <section class="panel strategy-history-panel" aria-label="Arbitrage history">
+          <div class="panel-head"><div><p class="kicker">ARBITRAGE HISTORY · VERIFIED TRADES ONLY</p><h2>Arbitrage history</h2></div><span id="tabHistorySummary-dex_arbitrage" class="count-pill">0 RECORDED</span></div>
+          <p class="muted small">Proposals, confirmed trades, and failed transactions for this strategy only — from the Executor's recorded proposals. “Submitted” is never presented as success; only a verified receipt counts.</p>
+          <div id="tabHistory-dex_arbitrage"><p class="empty-cell">No arbitrage trades recorded yet.</p></div>
+        </section>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-lending" role="tabpanel" aria-labelledby="tabbtn-lending">
+        <section class="tab-hero tab-hero-violet" aria-label="Lending">
+          <div class="tab-hero-video" aria-hidden="true">
+            <video src="/videos/tab-lending.mp4" poster="/videos/tab-lending-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="tab-hero-fallback"></div>
+            <div class="tab-hero-overlay"></div>
+          </div>
+          <div class="tab-hero-content">
+            <div>
+              <p class="kicker">STRATEGY 03 · MORPHO BLUE · BASE MAINNET</p>
+              <h2>Lending</h2>
+              <p class="muted">Supply USDC to the best Morpho Blue market and earn sustainable yield — allowlist only.</p>
+            </div>
+          </div>
+        </section>
+        <div id="tabCard-morpho_lending" class="tab-card-slot" aria-live="polite"></div>
+        <article class="panel tab-explainer" aria-label="About Morpho lending">
+          <div class="panel-head"><div><p class="kicker">HOW IT WORKS</p><h2>About Morpho lending</h2></div></div>
+          <p class="muted small">The desk watches Morpho Blue markets and ranks them by sustainable supply yield. Only allowlisted markets qualify — today that is the cbBTC / USDC market. A supply is funded with real USDC (flash loans never fund a supply) and needs a USDC allowance to Morpho Blue first.</p>
+          <div class="venue-chips">
+            <span class="venue-chip">Morpho Blue · cbBTC / USDC</span>
+            <span class="venue-chip">LLTV 86%</span>
+            <span class="venue-chip">Allowlist only</span>
+          </div>
+          <p class="muted tiny">Supply and withdraw execution is not built yet (Phase 7). No Morpho positions exist and none are reported.</p>
+        </article>
+        <section class="panel strategy-opps-panel" id="morphoMarketsPanel" aria-label="Morpho markets">
+          <div class="panel-head"><div><p class="kicker">LIVE MARKETS · MORPHO EVALUATION</p><h2>Morpho markets</h2></div><span id="morphoMarketsCount" class="count-pill">0 MARKETS</span></div>
+          <p class="muted small">Morpho Blue markets the desk evaluated, ranked by sustainable yield. Only allowlisted markets can ever qualify.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Market</th><th>Score</th><th>Published APY</th><th>Sustainable APY</th><th>Est. net yield</th><th>Qualifies</th></tr></thead>
+              <tbody id="morphoMarketsRows"><tr><td colspan="6" class="empty-cell">No Morpho markets evaluated yet.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel strategy-history-panel" aria-label="Lending history">
+          <div class="panel-head"><div><p class="kicker">LENDING HISTORY · VERIFIED TRADES ONLY</p><h2>Lending history</h2></div><span id="tabHistorySummary-morpho_lending" class="count-pill">0 RECORDED</span></div>
+          <p class="muted small">Proposals, confirmed trades, and failed transactions for this strategy only — from the Executor's recorded proposals. “Submitted” is never presented as success; only a verified receipt counts.</p>
+          <div id="tabHistory-morpho_lending"><p class="empty-cell">No lending trades recorded yet.</p></div>
+        </section>
+      </div>
+      <div class="tab-panel hidden" id="tab-team" role="tabpanel" aria-labelledby="tabbtn-team">
+        <section class="team-intro panel">
+          <p class="kicker">SHARED OPERATIONS · HUMAN + THREE AGENTS</p>
+          <h2>Agent Team</h2>
+          <p class="muted">Give the Manager a goal. The Manager delegates read-only research to Monitor and Executor, brings their findings together, and records what the team learned. Use the shared chat to guide priorities and challenge conclusions.</p>
+          <div class="team-principles">
+            <span>Manager · coordinates</span><span>Monitor · discovers</span><span>Executor · validates</span><span>Memory · retains evidence</span>
+          </div>
+        </section>
+        <div id="teamChatMount"></div>
+      </div>
+
+      <main id="app">
+        <div class="work-grid">
+          <!-- Primary column: wallet → account. Candidates, approval, and
+               transaction history live on the Liquidations page. -->
+          <div class="primary-col">
+            <article class="panel wallet-panel" id="walletPanel">
+              <div class="panel-head"><div><p class="kicker">STEP 1 · BROWSER WALLET · SIGNER</p><h2>Wallet &amp; verification</h2></div><span id="walletStateChip" class="status-chip neutral">NOT CONNECTED</span></div>
+              <div class="wallet-lines">
+                <div><span>Account</span><strong id="walletAddress">Not connected</strong></div>
+                <div><span>Network</span><strong id="walletChain">Base Mainnet (8453) required</strong></div>
+                <div><span>Balance</span><strong id="walletBalance">—</strong></div>
+                <div><span>Operator balance (server)</span><strong id="walletServerBalance">—</strong></div>
+              </div>
+              <div class="wallet-actions">
+                <button id="walletConnect" class="btn-primary" type="button">Connect wallet</button>
+                <button id="walletSwitch" class="btn-primary hidden" type="button">Switch to Base</button>
+                <button id="walletDisconnect" class="btn-ghost hidden" type="button">Disconnect</button>
+                <button id="walletRefresh" class="btn-ghost hidden" type="button">Refresh</button>
+              </div>
+              <p id="walletNotice" class="muted tiny">Connection is read-only until you approve a transaction. We never ask for your private key or seed phrase.</p>
+              <div id="walletVerify" class="verify-strip" aria-label="Wallet verification">
+                <div class="verify-row" data-check="connected"><span class="verify-mark">…</span><span class="verify-label">Wallet connected</span><span class="verify-detail">Not connected</span></div>
+                <div class="verify-row" data-check="network"><span class="verify-mark">…</span><span class="verify-label">Network is Base mainnet</span><span class="verify-detail">Chain 8453 (0x2105) required</span></div>
+                <div class="verify-row" data-check="operator"><span class="verify-mark">…</span><span class="verify-label">Account is the configured operator</span><span class="verify-detail">Waiting for server operator address</span></div>
+                <div class="verify-row" data-check="reserve"><span class="verify-mark">…</span><span class="verify-label">Balance covers fee + retained reserve</span><span class="verify-detail">Connect a wallet to check</span></div>
+              </div>
+            </article>
+
+            <article class="panel account-panel" id="accountPanel">
+              <div class="panel-head"><div><p class="kicker">YOUR ACCOUNT · CREATED ON CONNECT</p><h2>Account &amp; history</h2></div><span id="accountStateChip" class="status-chip neutral">NO ACCOUNT</span></div>
+              <p class="muted small">Connecting your wallet creates your account automatically — no signup. Only this wallet can ever see its own history. Signing out keeps everything for your next visit; deleting removes it entirely.</p>
+              <div class="account-lines" id="accountLines">
+                <div><span>Wallet</span><strong id="accountAddress">Not connected</strong></div>
+                <div><span>Account created</span><strong id="accountCreated">—</strong></div>
+                <div><span>Last seen</span><strong id="accountLastSeen">—</strong></div>
+              </div>
+              <h3>Your history on this desk</h3>
+              <ul id="accountHistory" class="account-history"><li class="muted tiny">Connect your wallet to see your history.</li></ul>
+              <div class="account-actions">
+                <button id="accountSignOut" class="btn-ghost" type="button" disabled>Sign out</button>
+                <button id="accountDelete" class="btn-danger" type="button" disabled>Delete my account…</button>
+              </div>
+              <div id="accountDeleteConfirm" class="account-delete-confirm hidden">
+                <p class="muted small">Deleting is permanent: your account and its whole history are removed, and reconnecting starts fresh. Type <strong>DELETE MY ACCOUNT</strong> to confirm.</p>
+                <input id="accountDeletePhrase" type="text" autocomplete="off" placeholder="DELETE MY ACCOUNT" aria-label="Type DELETE MY ACCOUNT to confirm deletion">
+                <div class="account-actions">
+                  <button id="accountDeleteGo" class="btn-danger" type="button" disabled>Delete my account permanently</button>
+                  <button id="accountDeleteCancel" class="btn-ghost" type="button">Cancel</button>
+                </div>
+                <p id="accountDeleteError" class="error-text" role="alert"></p>
+              </div>
+              <p id="accountNotice" class="muted tiny">Your account is an identity, not an authorization: it never approves a transaction or changes a gate, cap, or allowlist. Those still need the operator wallet: an explicit Approve click plus a wallet signature.</p>
+            </article>
+
+
+
+          </div>
+
+          <!-- Side column -->
+          <div class="side-col">
+
+            <!-- Manager live control plane: current runtime tuning +
+                 recent adjustments. Safeguards are fixed constants and
+                 are never shown as adjustable here. -->
+            <article class="panel manager-control-panel" id="managerControlPanel" aria-label="Manager control">
+              <div class="panel-head"><div><p class="kicker">MANAGER CONTROL · LIVE TUNING</p><h2>Manager control</h2></div><span id="tuningHealing" class="status-chip neutral">HEALTHY</span></div>
+              <p class="muted small">The Manager adjusts only operational tuning at runtime (scan batch, cycle interval, prioritization, watch band, retry/backoff) — never safeguards, addresses, chain, or execution gating. Every change is logged with the old value, the new value, and the reason.</p>
+              <dl id="tuningList" class="tuning-list"></dl>
+              <div class="manager-control-buttons">
+                <button id="resetTuningButton" class="btn-ghost" type="button">Reset tuning to defaults</button>
+              </div>
+              <p id="tuningResetState" class="muted tiny"></p>
+              <h3 class="tuning-history-title">Recent adjustments</h3>
+              <ul id="tuningHistory" class="tuning-history"></ul>
+            </article>
+
+
+          </div>
+        </div>
+
+        <!-- Agent Operations Room: the shared transcript and audit feed live with Agent Team. -->
+        <section id="opsRoom" class="ops-room" aria-label="Agent Operations Room">
+          <div class="ops-video-strip" aria-hidden="true">
+            <video id="opsVideo" class="ops-video" src="/videos/deck-scan.mp4" poster="/videos/deck-scan-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="ops-video-fallback"></div>
+            <div class="ops-video-overlay"></div>
+          </div>
+          <div class="ops-room-head">
+            <div><p class="kicker">LIVE AGENT ACTIVITY · PERSISTED EVENT LOG</p><h2>Agent Operations Room</h2><p class="muted small">Actual agent messages, task events, decisions and results. No demo transcript is inserted.</p></div>
+            <div class="ops-room-head-right">
+              <span id="opsLiveIndicator" class="ops-live-indicator">● Polling every 5 s</span>
+              <button id="opsRefresh" class="btn-ghost" type="button">Refresh feed</button>
+            </div>
+          </div>
+          <div class="ops-toolbar">
+            <label class="ops-toolbar-item">Actor
+              <select id="opsActorFilter" aria-label="Filter by actor">
+                <option value="all">All activity</option>
+                <option value="manager">Manager AI</option>
+                <option value="monitor">Monitor Agent</option>
+                <option value="executor">Executor Agent</option>
+                <option value="user">Operator</option>
+                <option value="system">System events</option>
+              </select>
+            </label>
+            <label class="ops-toolbar-item">Type
+              <select id="opsTypeFilter" aria-label="Filter by event type">
+                <option value="all">All events</option>
+                <option value="scan">Scans</option>
+                <option value="candidate">Candidates</option>
+                <option value="simulation">Simulations</option>
+                <option value="proposal">Proposals</option>
+                <option value="wallet">Wallet &amp; transactions</option>
+                <option value="receipt">Receipts &amp; profit</option>
+                <option value="handoff">Handoffs</option>
+                <option value="mode">Mode changes</option>
+                <option value="error">Errors only</option>
+              </select>
+            </label>
+            <label class="ops-toolbar-item ops-search">Search
+              <input id="opsSearch" type="search" maxlength="200" placeholder="Message, borrower, or tx hash…" aria-label="Search events">
+            </label>
+            <label class="ops-toolbar-item ops-errors-only"><input id="opsErrorsOnly" type="checkbox"> Errors only</label>
+            <span id="opsFilterCount" class="muted small"></span>
+            <button id="opsClearFilters" class="btn-ghost" type="button">Clear filters</button>
+          </div>
+          <div class="ops-columns">
+            <aside class="ops-sidebar">
+              <p class="kicker ops-sidebar-title">ACTOR · LAST EVENT</p>
+              <div id="opsActorList"></div>
+              <hr>
+              <div class="ops-legend">
+                <p class="kicker">LEGEND</p>
+                <p><span class="legend-dot legend-manager"></span> Manager — coordinator</p>
+                <p><span class="legend-dot legend-monitor"></span> Monitor — discovery</p>
+                <p><span class="legend-dot legend-executor"></span> Executor — execution gate</p>
+                <p><span class="legend-dot legend-user"></span> Operator — human actions</p>
+                <p><span class="legend-dot legend-system"></span> System</p>
+                <p class="muted tiny">Manager chat answers render as speech rows, visually distinct from operational events. Chat messages are part of the audit trail. Chat is conversation only — it can never approve, execute, sign, or change a safeguard, gate, cap, or allowlist; execution still needs the operator approval flow.</p>
+              </div>
+
+              <section class="manager-coordination" aria-label="Manager worker coordination">
+                <h3>Worker handoffs &amp; reports</h3>
+                <p class="muted tiny">Read-only assignments and actual Monitor / Executor responses.</p>
+                <div id="managerCoordination" class="coordination-feed" aria-live="polite">
+                  <p class="empty-cell">No worker handoffs or reports recorded yet.</p>
+                </div>
+              </section>
+              <p class="muted tiny">To message an agent, open the chat box at the bottom right — pick Manager, Monitor, or Executor, or start your message with @manager, @monitor, or @executor.</p>
+            </aside>
+            <div class="ops-feed-wrap">
+              <div id="opsFeed" class="ops-feed"><div class="empty-cell">Loading persisted agent activity…</div></div>
+              <button id="opsJumpLatest" class="btn-ghost ops-jump-latest hidden" type="button">↓ Jump to latest</button>
+              <p id="opsFeedNote" class="muted tiny">Feed polls every 5 s. Events are persisted server-side (latest 1,000).</p>
+            </div>
+          </div>
+        </section>
+
+        <footer class="footer"><span>FLASHLOAN.CLICK · AGENTIC FINANCE AT ITS BEST</span><a href="/terms">Terms</a><span>Private control plane · No transaction is sent by page load or chat</span></footer>
+      </main>
+      <!-- Manager chat popup: the user↔agent chat lives here,
+           bottom-right, on every page. The panel keeps its ids, so
+           all chat wiring is unchanged. -->
+      <div class="chat-popup" id="chatPopup">
+        <button id="chatPopupToggle" class="chat-popup-toggle" type="button" aria-expanded="false" aria-controls="chatPopupPanel">
+          <span class="chat-popup-toggle-icon" aria-hidden="true">✦</span>
+          <span>Agent team</span>
+        </button>
+            <article class="panel chat-panel chat-popup-panel hidden" id="chatPopupPanel">
+              <div class="panel-head"><div><p class="kicker">OPERATIONS CHAT</p><h2>Shared agent roundtable</h2></div><span class="live-dot-label"><i></i> PRIVATE SESSION</span><button id="chatPopupClose" class="btn-ghost" type="button" aria-label="Close chat">✕</button></div>
+              <div id="chatMessages" class="chat-messages" aria-live="polite">
+                <div class="chat-hint"><p>This is the shared room: you, Manager, Monitor, and Executor can all speak here. The agents take turns, challenge one another with live evidence, and coordinate the next research step.</p></div>
+              </div>
+              <form id="chatForm" class="chat-form">
+                <select id="chatAgent" aria-label="Which agent to message">
+                  <option value="team" selected>All agents · Team roundtable</option>
+                  <option value="manager">Manager only</option>
+                  <option value="monitor">Monitor only</option>
+                  <option value="executor">Executor only</option>
+                </select>
+                <input id="chatInput" maxlength="2000" autocomplete="off" placeholder="Talk to the whole team, or use @manager / @monitor / @executor…"  aria-label="Message an agent">
+                <button class="send-button" type="submit" aria-label="Send message">➤</button>
+              </form>
+              <div class="quick-prompts"><button type="button" data-prompt="Give me the current status of all three agents.">Agent status</button><button type="button" data-prompt="Refresh the Aave monitor and summarize the latest snapshot.">Refresh monitor</button><button type="button" data-prompt="Explain the execution policy and what is still missing.">Execution readiness</button></div>
+            </article>
+      </div>
+      <!-- Help chat popup (owner direction 2026-12-02): a separate
+           user↔Manager chat for basic help and general guidance,
+           bottom-left so it never covers the operations chat. Own
+           history, no task assignment, no worker direction, no
+           plans. Every answer comes from the live model. -->
+      <div class="help-popup" id="helpPopup">
+        <button id="helpPopupToggle" class="help-popup-toggle" type="button" aria-expanded="false" aria-controls="helpPopupPanel">
+          <span class="help-popup-toggle-icon" aria-hidden="true">?</span>
+          <span>Help</span>
+        </button>
+            <article class="panel chat-panel chat-popup-panel hidden" id="helpPopupPanel">
+              <div class="panel-head"><div><p class="kicker">HELP · USER ↔ MANAGER</p><h2>Ask for help</h2></div><span class="live-dot-label"><i></i> PRIVATE SESSION</span><button id="helpPopupClose" class="btn-ghost" type="button" aria-label="Close help">✕</button></div>
+              <div id="helpMessages" class="chat-messages" aria-live="polite">
+                <div class="chat-hint"><p>Basic help and general guidance — how the desk works, the three strategies, wallet login, approvals, the $0.50 profit rule. Every answer comes from the live model. For desk control and directions to the workers, use the Manager chat.</p></div>
+              </div>
+              <form id="helpForm" class="chat-form">
+                <input id="helpInput" maxlength="2000" autocomplete="off" placeholder="Ask how something works…" aria-label="Message the Manager for help">
+                <button class="send-button" type="submit" aria-label="Send help message">➤</button>
+              </form>
+            </article>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
