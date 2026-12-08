@@ -212,6 +212,21 @@
         </div>
       </section>
 
+      <section class="balance-showcase panel" aria-label="Verified wallet balance">
+        <div class="balance-main">
+          <p class="kicker">ON-CHAIN WALLET · BASE MAINNET</p>
+          <p class="balance-caption">Connected wallet balance</p>
+          <strong id="heroWalletBalance" class="balance-value">Connect wallet to load</strong>
+          <div class="balance-meta"><span id="heroWalletAddress">No wallet connected</span><span id="heroWalletNetwork">Awaiting Base verification</span></div>
+        </div>
+        <div class="balance-side">
+          <div class="balance-stat"><span>Owned native balance</span><strong id="heroWalletBalanceSmall">—</strong></div>
+          <div class="balance-stat"><span>24h performance</span><strong class="balance-muted">Not available</strong></div>
+          <div class="balance-stat"><span>Verified P&amp;L</span><strong class="balance-muted">Not available</strong></div>
+          <p class="balance-footnote">Live wallet balance from Base <code>eth_getBalance</code>. No estimated portfolio value or simulated returns. Flash-loan principal and repayment are not owned equity.</p>
+        </div>
+      </section>
+
 
       <!-- Mode-switch panel (hidden until opened). Enabling AUTO needs the operator wallet + a click. -->
       <section id="modePanel" class="panel mode-panel hidden" aria-label="Execution mode switch">
@@ -647,13 +662,51 @@
         </section>
       </div>
       <div class="tab-panel hidden" id="tab-team" role="tabpanel" aria-labelledby="tabbtn-team">
-        <section class="team-intro panel">
-          <p class="kicker">SHARED OPERATIONS · HUMAN + THREE AGENTS</p>
-          <h2>Agent Team</h2>
-          <p class="muted">Give the Manager a goal. The Manager delegates read-only research to Monitor and Executor, brings their findings together, and records what the team learned. Use the shared chat to guide priorities and challenge conclusions.</p>
-          <div class="team-principles">
-            <span>Manager · coordinates</span><span>Monitor · discovers</span><span>Executor · validates</span><span>Memory · retains evidence</span>
+        <section class="team-intro panel team-intro-neon">
+          <div class="team-intro-copy">
+            <p class="kicker">SHARED OPERATIONS · HUMAN + THREE AGENTS</p>
+            <h2>Agent Team</h2>
+            <p class="muted">One command center. Three coordinated agents. The Manager delegates read-only research to Monitor and Executor, then records evidence and decisions.</p>
+            <div class="team-principles">
+              <span>Manager · coordinates</span><span>Monitor · discovers</span><span>Executor · validates</span><span>Memory · retains evidence</span>
+            </div>
           </div>
+          <div class="octo-stage" aria-label="Animated octopus agent visualization">
+            <div class="octo-orbit"></div>
+            <svg class="octo-art" viewBox="0 0 520 360" role="img" aria-labelledby="octoTitle octoDesc">
+              <title id="octoTitle">Flashloan.Click agent octopus</title>
+              <desc id="octoDesc">A glowing octopus with eight animated connections representing the agents and systems. Animation is decorative; live status comes from the backend.</desc>
+              <defs>
+                <radialGradient id="octoBody" cx="38%" cy="28%" r="75%"><stop offset="0" stop-color="#f2b9ff"/><stop offset=".42" stop-color="#a65cff"/><stop offset="1" stop-color="#4821a0"/></radialGradient>
+                <linearGradient id="octoTentacle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b66cff"/><stop offset=".52" stop-color="#53eaff"/><stop offset="1" stop-color="#ff65d7"/></linearGradient>
+                <filter id="octoGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <g class="octo-tentacles" fill="none" stroke="url(#octoTentacle)" stroke-width="7" stroke-linecap="round" filter="url(#octoGlow)">
+                <path class="tentacle t1" d="M220 198 C160 220 130 180 95 220 S58 270 20 255"/>
+                <path class="tentacle t2" d="M235 210 C190 265 180 300 130 310 S80 330 58 350"/>
+                <path class="tentacle t3" d="M255 220 C245 280 270 310 250 340"/>
+                <path class="tentacle t4" d="M280 218 C325 270 350 300 400 290 S460 300 500 280"/>
+                <path class="tentacle t5" d="M300 200 C370 220 390 180 430 205 S480 220 510 195"/>
+                <path class="tentacle t6" d="M305 180 C360 145 385 120 430 130 S475 115 495 90"/>
+                <path class="tentacle t7" d="M280 160 C315 105 300 70 350 45 S395 25 420 8"/>
+                <path class="tentacle t8" d="M245 160 C205 110 210 75 165 55 S115 35 95 10"/>
+              </g>
+              <g class="octo-nodes" fill="#8ff6ff" filter="url(#octoGlow)">
+                <circle cx="20" cy="255" r="5"/><circle cx="58" cy="350" r="5"/><circle cx="250" cy="340" r="5"/><circle cx="500" cy="280" r="5"/>
+                <circle cx="510" cy="195" r="5"/><circle cx="495" cy="90" r="5"/><circle cx="420" cy="8" r="5"/><circle cx="95" cy="10" r="5"/>
+              </g>
+              <ellipse cx="260" cy="187" rx="73" ry="80" fill="url(#octoBody)" filter="url(#octoGlow)"/>
+              <ellipse cx="238" cy="175" rx="8" ry="12" fill="#101024"/><ellipse cx="282" cy="175" rx="8" ry="12" fill="#101024"/>
+              <circle cx="236" cy="171" r="3" fill="#fff"/><circle cx="280" cy="171" r="3" fill="#fff"/>
+              <path d="M245 198 Q260 210 275 198" fill="none" stroke="#29144f" stroke-width="4" stroke-linecap="round"/>
+              <path d="M222 130 Q260 108 298 130" fill="none" stroke="#f4d5ff" stroke-opacity=".7" stroke-width="3"/>
+            </svg>
+            <span class="octo-label label-manager">MANAGER</span><span class="octo-label label-monitor">MONITOR</span>
+            <span class="octo-label label-executor">EXECUTOR</span><span class="octo-label label-ops">OPS ROOM</span>
+            <span class="octo-label label-aave">AAVE</span><span class="octo-label label-morpho">MORPHO</span>
+            <span class="octo-label label-dex">DEX SCAN</span><span class="octo-label label-memory">MEMORY</span>
+          </div>
+          <p class="octo-disclaimer">Visual animation only. Agent health, proposals, approvals and transaction receipts are reported by the live backend.</p>
         </section>
         <div id="teamChatMount"></div>
       </div>
