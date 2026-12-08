@@ -8,10 +8,13 @@ on:
   push:
     branches:
       - main
-      - "feat/**"
     paths:
       - "liquidation/**"
       - ".github/workflows/flashloan-click-ci.yml"
+
+concurrency:
+  group: flashloan-click-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
