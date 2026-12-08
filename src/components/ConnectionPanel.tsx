@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KeyRound, Link2, Plug } from "lucide-react";
+import RpcStatus from "@/components/RpcStatus";
 
 type Result = { ok: boolean; message: string };
 
@@ -31,6 +32,7 @@ export default function ConnectionPanel() {
   };
 
   return <div className="space-y-3">
+    <RpcStatus />
     <button onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-lg border border-emerald-300/20 bg-emerald-300/[.06] px-4 py-2.5 font-mono text-[10px] tracking-wider text-emerald-100"><Plug size={14}/> API & MCP CONNECTIONS</button>
     {open && <div className="grid gap-4 rounded-xl border border-emerald-300/15 bg-[#0b1013] p-4 md:grid-cols-2">
       <div className="space-y-2"><h2 className="font-mono text-xs font-bold"><KeyRound size={14} className="mr-2 inline text-cyan-300"/>API CONNECTION</h2><input type="url" value={apiUrl} onChange={e => setApiUrl(e.target.value)} placeholder="https://api.example.com" className="w-full rounded border border-white/10 bg-black/20 px-3 py-2 font-mono text-xs"/><input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Bearer API key" autoComplete="off" className="w-full rounded border border-white/10 bg-black/20 px-3 py-2 font-mono text-xs"/><button disabled={busy} onClick={() => void connect("api")} className="rounded bg-cyan-300 px-3 py-2 font-mono text-[9px] font-bold text-slate-950 disabled:opacity-50">{busy ? "CONNECTING…" : "TEST API CONNECTION"}</button></div>
