@@ -22,12 +22,8 @@ jobs:
       run:
         working-directory: liquidation/scanner
     env:
-      BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
       SOLIDRPC_RPC_URL: ${{ secrets.SOLIDRPC_RPC_URL || 'https://rpc.solidrpc.io/evm/8453' }}
-      SOLIDRPC_API_KEY: ${{ secrets.SOLIDRPC_API_KEY }}
       COMMAND_CENTER_URL: https://flashloan.click
-      MONITOR_ADAPTER_TOKEN: ${{ secrets.MONITOR_ADAPTER_TOKEN }}
-      SCANNER_PREP_TOKEN: ${{ secrets.SCANNER_PREP_TOKEN }}
       OPERATOR_ADDRESS: "0x6E57597d15E7069e60b2b98F136b1e109C23cBf2"
       DEX_ARBITRAGE_EXECUTOR_ADDRESS: "0xd98c528da54284c47c5df4b23879c9516b1945aa"
       CHAIN_ID: "8453"
@@ -57,6 +53,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Validate required Worker credentials
+        env:
+          MONITOR_ADAPTER_TOKEN: ${{ secrets.MONITOR_ADAPTER_TOKEN }}
+          SCANNER_PREP_TOKEN: ${{ secrets.SCANNER_PREP_TOKEN }}
         run: |
           if [ -z "$MONITOR_ADAPTER_TOKEN" ] || [ -z "$SCANNER_PREP_TOKEN" ]; then
             echo "::error::Add MONITOR_ADAPTER_TOKEN and SCANNER_PREP_TOKEN as GitHub Actions repository secrets before scanning."
@@ -80,6 +79,11 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Run one scan cycle
         timeout-minutes: 350
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          SOLIDRPC_API_KEY: ${{ secrets.SOLIDRPC_API_KEY }}
+          MONITOR_ADAPTER_TOKEN: ${{ secrets.MONITOR_ADAPTER_TOKEN }}
+          SCANNER_PREP_TOKEN: ${{ secrets.SCANNER_PREP_TOKEN }}
         run: node index.mjs
       - name: Save scanner index checkpoint
         id: save-state
@@ -104,6 +108,9 @@ jobs:
             }
       - name: Explain missing credentials
         if: failure()
+        env:
+          MONITOR_ADAPTER_TOKEN: ${{ secrets.MONITOR_ADAPTER_TOKEN }}
+          SCANNER_PREP_TOKEN: ${{ secrets.SCANNER_PREP_TOKEN }}
         run: |
           if [ -z "$MONITOR_ADAPTER_TOKEN" ] || [ -z "$SCANNER_PREP_TOKEN" ]; then
             echo "::error::Add MONITOR_ADAPTER_TOKEN and SCANNER_PREP_TOKEN as GitHub Actions repository secrets. They must match the Cloudflare Worker secrets."

@@ -13,8 +13,6 @@ jobs:
     defaults:
       run:
         working-directory: liquidation
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,10 +22,13 @@ jobs:
       - run: npm run check
       - run: npm test
       - name: Deploy Worker and static dashboard
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx wrangler deploy
       - name: Delete retired scanner Container application
         shell: bash
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "dc12ba22417960e78cd61eb57d04a60c"
         run: |
           set -euo pipefail
