@@ -10,6 +10,8 @@ The repository is public, so GitHub-hosted standard runners are free for this wo
 
 In GitHub: **Settings → Secrets and variables → Actions → New repository secret**.
 
+For manual Worker deployment, also add `CLOUDFLARE_API_TOKEN` with permission to edit Workers scripts and Durable Object bindings/migrations for this account. The deployment workflow is manual only; it never deploys automatically on every commit.
+
 Add:
 - `MONITOR_ADAPTER_TOKEN` — same value as the Cloudflare Worker secret.
 - `SCANNER_PREP_TOKEN` — same value as the Cloudflare Worker secret.
@@ -35,3 +37,9 @@ The remaining Durable Objects are SQLite-backed. Cloudflare documents a Free all
 The Worker uses one Cron Trigger (one-minute cadence), within the Free account limit of five triggers. Workers Free includes 100,000 requests/day and 10 ms CPU per invocation. The AI binding uses GLM-4.7-Flash, which is eligible on Free; Workers AI includes 10,000 Neurons/day. On Workers Paid, usage beyond the AI allocation can be billed. If zero Cloudflare usage overages are a hard requirement, use the Workers Free plan after checking that other Workers in the same account do not depend on Paid-only features.
 
 Cloudflare's account-wide plan and billing settings are not changed by this repository. Check the Cloudflare Billing and Workers AI usage dashboards before downgrading.
+
+## Deploy the Worker UI
+
+After adding `CLOUDFLARE_API_TOKEN` to GitHub Actions secrets, open **Actions → Deploy Worker (manual) → Run workflow**. The workflow runs the Worker checks and tests before calling `wrangler deploy`. The deployment applies migration v4, which deletes the retired ScannerContainer Durable Object namespace and its container. That namespace only held scanner runtime/checkpoint state; the scanner index will be rebuilt by subsequent one-shot runs.
+
+The Worker deployment is intentionally manual. Do not enable automatic deploys until the PR checks and the GitHub Actions scanner are verified.

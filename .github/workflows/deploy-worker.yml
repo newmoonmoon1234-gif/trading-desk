@@ -1,0 +1,29 @@
+name: Deploy Worker (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test and deploy Flashloan.Click Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: liquidation/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - name: Deploy Worker and static dashboard
+        run: npx wrangler deploy
