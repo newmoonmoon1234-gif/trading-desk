@@ -70,7 +70,7 @@ first version.
 
 ## Production scanner runtime — Free-plan architecture
 
-The Cloudflare Container scanner has been removed because Containers require Workers Paid. The scanner now runs as a short-lived GitHub Actions job every five minutes; it performs one scan, publishes its snapshot and proposals over HTTPS, then exits. The Worker no longer starts or supervises a long-running scanner container.
+The Cloudflare Container scanner has been removed because Containers require Workers Paid. The scanner now runs as a short-lived GitHub Actions job every five minutes; it restores its index checkpoint from a short-lived GitHub Actions artifact, performs one scan, publishes its snapshot and proposals over HTTPS, saves the checkpoint, then exits. The Worker no longer starts or supervises a long-running scanner container.
 
 Configure the GitHub Actions repository secrets described in `docs/FREE-PLAN-RUNTIME.md` before enabling scanner runs. The workflow uses `PREPARE_ENABLED=true` to prepare Aave proposals for manual browser-wallet approval and `AUTO_SIGNING_ENABLED=false`. It never receives an operator private key. DEX and Morpho preparation/execution remain disabled in the scanner job.
 

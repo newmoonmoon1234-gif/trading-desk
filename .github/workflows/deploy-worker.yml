@@ -25,3 +25,22 @@ jobs:
       - run: npm test
       - name: Deploy Worker and static dashboard
         run: npx wrangler deploy
+      - name: Delete retired scanner Container application
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: "dc12ba22417960e78cd61eb57d04a60c"
+        run: |
+          set -euo pipefail
+          apps="$(curl --fail --silent --show-error \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/containers/applications" \
+            --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")"
+          app_id="$(printf '%s' "$apps" | jq -r '.result[] | select(.name == "base-liquidation-command-center-scannercontainer") | .id' | head -n 1)"
+          if [ -n "$app_id" ]; then
+            curl --fail --silent --show-error --request DELETE \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/containers/applications/${app_id}" \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              --header "Content-Type: application/json"
+            echo "Deleted retired scanner Container application: $app_id"
+          else
+            echo "Retired scanner Container application is already absent."
+          fi
