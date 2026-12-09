@@ -104,9 +104,9 @@ jobs:
           name: scanner-state
           path: liquidation/scanner/data
           if-no-files-found: ignore
-          retention-days: 1
+          retention-days: 30
       - name: Remove previous scanner checkpoints
-        if: always() && steps.save-state.outcome == 'success'
+        if: always() && steps.save-state.outputs.artifact-id != ''
         uses: actions/github-script@v7
         with:
           script: |
