@@ -177,19 +177,13 @@ test("HTML has a wallet login gate + entry banner and never asks for a private k
   // starts disabled — it enables only after connect + acceptance.
   assert.match(css, /body\.logged-out \.deck/);
   assert.match(html, /id="loginSignInButton"[^>]*disabled/);
-  // The owner's explicit design (2026-11-27): the ONLY password input
-  // is the auto-key handoff in the mode panel — password-type, never
-  // displayed, deleted after one claim. The console is no longer open,
-  // so the "never share the console URL" warning is gone.
+  // No password input or customer private-key collection is allowed.
   const passwordInputs = [...html.matchAll(/<input[^>]*type="password"[^>]*>/gi)];
-  assert.equal(passwordInputs.length, 1, `expected exactly one password input, got ${passwordInputs.length}`);
-  assert.match(passwordInputs[0][0], /id="autoKeyInput"/);
-  assert.match(html, /one-time handoff/i);
-  assert.doesNotMatch(html, /never share the console URL/i);
-  assert.doesNotMatch(html, /<input[^>]*(seed phrase|mnemonic)/i);
-  assert.doesNotMatch(html, /seed phrase/i.test(html) && /input[^>]*seed/i ? /seed phrase input/i : /$^/);
-  // The only seed-phrase mention is the reassurance "We never ask for your private key or seed phrase."
-  assert.match(html, /never ask for your private key or seed phrase/i);
+  assert.equal(passwordInputs.length, 0);
+  assert.doesNotMatch(html, /id="autoKeyInput"/);
+  assert.match(html, /never ask you to paste a private key/i);
+  assert.match(html, /A "session key" is simply a temporary signing permission/i);
+  assert.match(html, /This setup is not live yet/i);
 });
 
 test("Manager control panel shows tuning + history + reset, never safeguards", () => {

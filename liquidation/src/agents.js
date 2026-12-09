@@ -2520,9 +2520,6 @@ export class ExecutorAgent extends Agent {
   async maybeAutoApprove(proposalId) {
     // No automatic signing until the audited smart-account session-key
     // path is deployed. A timed window alone is not a wallet permission.
-    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
-      return { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId };
-    }
     const proposal = this.getProposal(proposalId);
     if (!proposal) throw new Error("Proposal not found");
     if (proposal.status !== "AWAITING_HUMAN_APPROVAL") return { approved: false, reason: "proposal_not_awaiting_approval", proposalId };
@@ -2532,6 +2529,9 @@ export class ExecutorAgent extends Agent {
     }
     if ((this.state.mode || "manual") !== "auto") return { approved: false, reason: "mode_manual", proposalId };
     if (this.state.autoEnabled !== true) return { approved: false, reason: "auto_disabled", proposalId };
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+      return { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId };
+    }
     if (this.env.LIVE_EXECUTION_ENABLED !== "true") return { approved: false, reason: "live_disabled", proposalId };
     const maxPerDay = Number(this.env.MAX_AUTO_EXECUTIONS_PER_DAY || this.state.autoCaps?.maxPerDay || 5);
     const today = autoDayCount(this.state);
