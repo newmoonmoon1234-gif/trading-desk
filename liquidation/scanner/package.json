@@ -1,0 +1,16 @@
+{
+  "name": "base-liquidation-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scan": "node --env-file=.env index.mjs",
+    "watch": "node --env-file=.env index.mjs --watch",
+    "adapter": "node --env-file=.env adapter.mjs",
+    "test": "node --test test/*.test.js",
+    "check": "node --check index.mjs && node --check indexer.mjs && node --check dashboard.mjs && node --check adapter.mjs && node --check prepare.mjs && node --check strategies.mjs && node --check venues.mjs && node --check arbitrage.mjs && node --check morpho.mjs && node --check morpho-execution.mjs && node --check schedule.mjs && node --check history.mjs && node --check performance-ledger.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.15.0"
+  }
+}

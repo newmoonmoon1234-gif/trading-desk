@@ -1,0 +1,109 @@
+name: Flashloan.Click CI
+
+on:
+  pull_request:
+    paths:
+      - "liquidation/**"
+      - ".github/workflows/flashloan-click-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "liquidation/**"
+      - ".github/workflows/flashloan-click-ci.yml"
+
+concurrency:
+  group: flashloan-click-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Worker tests and static checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run Worker tests
+        run: npm test
+      - name: Run Worker checks
+        run: npm run check
+
+  prototype:
+    name: React prototype build (sample-only UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install React prototype dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build React prototype
+        run: pnpm build
+
+  contracts:
+    name: Solidity build and unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation/contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Restore pinned Foundry dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          fetch_dep() {
+            local path="$1" remote="$2" revision="$3"
+            mkdir -p "$path"
+            git -C "$path" init
+            git -C "$path" remote add origin "$remote"
+            git -C "$path" fetch --depth 1 origin "$revision"
+            git -C "$path" checkout --detach FETCH_HEAD
+          }
+          fetch_dep lib/aave-v3-origin https://github.com/aave/aave-v3-origin.git 5c2eb37f39959dd491ba97fdc2af94bb4ee88f41
+          fetch_dep lib/forge-std https://github.com/foundry-rs/forge-std.git f3dae6e6ee381f25eb6a246f7da9b85c91a68219
+          fetch_dep lib/openzeppelin-contracts https://github.com/OpenZeppelin/openzeppelin-contracts.git cab19933c33c2ad1d4c7a84864a3601dddfd16f3
+          fetch_dep lib/v3-core https://github.com/Uniswap/v3-core.git e3589b192d0be27e100cd0daaf6c97204fdb1899
+          fetch_dep lib/v3-periphery https://github.com/Uniswap/v3-periphery.git 80f26c86c57b8a5e4b913f42844d4c8bd274d058
+      - name: Build Solidity contracts
+        run: forge build
+      - name: Run local Solidity tests (fork tests skip without RPC)
+        run: forge test
+
+  scanner:
+    name: Scanner tests and syntax checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation/scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: liquidation/scanner/package-lock.json
+      - name: Install Worker dependencies used by scanner cross-layer tests
+        run: npm install --prefix ../ --no-audit --no-fund
+      - name: Install scanner dependencies
+        run: npm ci
+      - name: Run scanner tests
+        run: npm test
+      - name: Run scanner checks
+        run: npm run check

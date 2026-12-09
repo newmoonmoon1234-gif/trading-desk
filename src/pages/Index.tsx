@@ -111,6 +111,10 @@ function Index() {
   const directAgent = (name: string) => setEvents((items) => [{ agent: "MANAGER", message: `Worker directive sent to ${name}`, time: "JUST NOW", color: "bg-emerald-300" }, ...items]);
 
   return <div className="min-h-screen bg-[#070a0d] text-slate-100 selection:bg-emerald-300/30">
+    <div role="alert" className="relative z-50 border-b border-amber-300/30 bg-amber-300/10 px-4 py-3 text-center font-mono text-[11px] leading-relaxed text-amber-100">
+      PROTOTYPE / SAMPLE DATA ONLY — This React preview is not connected to the Flashloan.Click liquidation backend. Market prices, route spreads and agent activity shown here are illustrative, not live, and cannot execute trades.{" "}
+      <a href="https://flashloan.click" className="font-bold text-cyan-200 underline underline-offset-4">Open the backend-integrated Flashloan.Click console</a>.
+    </div>
     <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(18,80,67,.18),transparent_55%)]" />
     <aside className={`${mobileMenu ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-emerald-200/10 bg-[#080d10] px-4 py-5 transition-transform lg:translate-x-0`}>
       <div className="mb-8 flex items-center justify-between px-2"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300/50 bg-emerald-300/10 text-emerald-200 shadow-[0_0_22px_rgba(34,201,152,.22)]"><Zap size={19} fill="currentColor"/></div><div><div className="font-mono text-sm font-bold tracking-[.13em]">FLASH<span className="text-emerald-300">EDGE</span></div><div className="mt-0.5 font-mono text-[9px] tracking-[.18em] text-slate-500">AGENTIC TRADING DESK</div></div></div><button className="lg:hidden" onClick={()=>setMobileMenu(false)}><X size={18}/></button></div>

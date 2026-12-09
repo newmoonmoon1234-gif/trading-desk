@@ -1,0 +1,26 @@
+{
+  "name": "base-liquidation-command-center",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers control plane for a Base Aave liquidation monitoring and execution system.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "check": "node scripts/check.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "agents": "0.34.1",
+    "js-sha3": "0.9.3",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.168.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
