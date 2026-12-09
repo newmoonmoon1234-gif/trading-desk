@@ -106,6 +106,9 @@ async function buildWorld({ live = "true" } = {}) {
     // Explicitly enables the legacy timed-window mechanics only inside this test harness.
     // Production wrangler config deliberately leaves this flag unset.
     AUTO_SESSION_KEYS_ENABLED: "true",
+    // Explicitly enables the legacy timed-window mechanics only inside this test harness.
+    // Production wrangler config deliberately leaves this flag unset.
+    AUTO_SESSION_KEYS_ENABLED: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
