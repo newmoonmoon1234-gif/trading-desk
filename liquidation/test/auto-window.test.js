@@ -103,6 +103,9 @@ async function buildWorld({ live = "true" } = {}) {
   const env = {
     ...bindings,
     LIVE_EXECUTION_ENABLED: live,
+    // Explicitly enables the legacy timed-window mechanics only inside this test harness.
+    // Production wrangler config deliberately leaves this flag unset.
+    AUTO_SESSION_KEYS_ENABLED: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
@@ -167,6 +170,16 @@ test("auto-window deps load", () => {
 });
 
 // --- Pure domain rules -----------------------------------------------------
+
+test("AUTO stays disabled unless the smart-wallet session permission gate is explicitly enabled", needs, async () => {
+  const { env, executor } = await buildWorld();
+  delete env.AUTO_SESSION_KEYS_ENABLED;
+  await assert.rejects(() => executor.setMode("auto", OPERATOR), /customer-owned smart-wallet session permissions/);
+  const proposal = await createProposal(executor);
+  const result = await executor.maybeAutoApprove(proposal.id);
+  assert.deepEqual(result, { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId: proposal.id });
+  assert.equal(executor.getProposal(proposal.id).status, "AWAITING_HUMAN_APPROVAL");
+});
 
 test("only 1h and 4h durations exist; anything else is rejected", () => {
   assert.deepEqual(AutoWindow.AUTO_WINDOW_DURATIONS_MS, [3600000, 14400000]);

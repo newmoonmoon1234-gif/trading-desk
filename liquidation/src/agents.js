@@ -1778,6 +1778,21 @@ export class ExecutorAgent extends Agent {
   };
 
   async getStatus() {
+    // Retire persisted legacy auto state as soon as this Executor is read.
+    // The old scanner key handoff is not a customer permission system.
+    if (this.env.AUTO_SESSION_KEYS_ENABLED !== "true" &&
+        (this.state.autoKey != null || this.state.autoEnabled === true || this.state.mode === "auto" || this.state.autoApprovalWindow)) {
+      this.setState({
+        ...this.state,
+        autoKey: null,
+        autoKeyClaimed: false,
+        autoKeyRevoked: true,
+        scannerKeyPresent: false,
+        autoEnabled: false,
+        mode: "manual",
+        autoApprovalWindow: null
+      });
+    }
     // NEVER return the auto-mode key: /api/status is a public GET and
     // feeds the dashboard, the Manager chat, and the scheduled handler.
     // Booleans about the key (stored / claimed / scanner holds one)
