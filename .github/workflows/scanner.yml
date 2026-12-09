@@ -56,6 +56,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Validate required Worker credentials
+        run: |
+          if [ -z "$MONITOR_ADAPTER_TOKEN" ] || [ -z "$SCANNER_PREP_TOKEN" ]; then
+            echo "::error::Add MONITOR_ADAPTER_TOKEN and SCANNER_PREP_TOKEN as GitHub Actions repository secrets before scanning."
+            exit 1
+          fi
       - name: Find latest persisted scanner state
         id: previous
         uses: actions/github-script@v7
