@@ -1393,7 +1393,7 @@ function renderMode() {
   $("#modeTitle").textContent = autoOn ? "Auto execution" : "Wallet sign";
   $("#modeDetail").textContent = autoOn
     ? "AUTO is not available until the smart-wallet session permission system is deployed. Use wallet-sign mode for now."
-    : "Default production mode. Every transaction requires an explicit Approve in the desk, then sign & send in your connected browser wallet. Fully auto is available only with an operator key handoff plus a timed 1h or 4h approval window.";
+    : "Default production mode. Every transaction requires an explicit Approve in the desk, then sign & send in your connected browser wallet. Automatic trading is disabled until customer-owned smart-wallet permissions are ready.";
   $("#modeCapLine").textContent = autoOn ? `${capText}${todayText}` : capText;
   $("#killAutoButton").classList.toggle("hidden", !autoOn);
   const panel = $("#modePanel");
@@ -1448,9 +1448,6 @@ function renderAutoReadiness() {
     }
   };
 
-  // Key "stored but not claimed" is warn, not ready
-  if (checks.key.warn) checks.key.ready = false;
-
   for (const li of list.querySelectorAll("li[data-check]")) {
     const id = li.getAttribute("data-check");
     const c = checks[id];
@@ -1464,7 +1461,7 @@ function renderAutoReadiness() {
   }
 
   const armed = checks.live.ready && checks.mode.ready && checks.session.ready && checks.window.ready;
-  const partial = !armed && (checks.mode.ready || checks.key.ready || checks.window.ready || checks.live.ready);
+  const partial = !armed && (checks.mode.ready || checks.session.ready || checks.window.ready || checks.live.ready);
   if (summary) {
     summary.classList.remove("is-armed", "is-partial");
     if (armed) {
