@@ -91,6 +91,7 @@ async function buildWorld({ live = "false", prepToken = "prep-secret", monitorTo
   const env = {
     ...bindings,
     LIVE_EXECUTION_ENABLED: live,
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
@@ -159,6 +160,18 @@ test("scanner endpoints: missing token -> 401, wrong token -> 403, unconfigured 
 // No operator token and no typed phrase anymore (owner direction
 // 2026-11-29): operator actions require a session whose wallet is
 // OPERATOR_ADDRESS. Logged-out -> 401; logged-in non-operator -> 403.
+
+test("legacy auto-key handoff is rejected even for the operator", needsRoutes, async () => {
+  const { env } = await buildWorld({ live: "true" });
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
+  const operatorSession = await loginAs(env, operatorWallet);
+  const result = await callApi(env, "POST", "/api/executor/auto-key", {
+    session: operatorSession,
+    body: { key: "0x" + "11".repeat(32) }
+  });
+  assert.equal(result.status, 400);
+  assert.match(result.json.error, /Legacy private-key automation is disabled/);
+});
 
 test("operator actions: logged-out -> 401, non-operator wallet -> 403, operator wallet passes the gate", needsRoutes, async () => {
   const { env } = await buildWorld({ live: "true" });

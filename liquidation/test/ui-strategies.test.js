@@ -567,9 +567,9 @@ test("desk copy never presents an estimate as realized profit", () => {
   // Each tab's history says the same thing the old all-strategy
   // history panel said: only a verified receipt counts as success.
   assert.match(html, /only a verified receipt counts/i);
-  // No new sign-in gate and no new password input: the only password
-  // input on the page stays the auto-key handoff.
-  assert.equal([...html.matchAll(/<input[^>]*type="password"[^>]*>/gi)].length, 1);
+  // No password field or customer private-key collection.
+  assert.equal([...html.matchAll(/<input[^>]*type="password"[^>]*>/gi)].length, 0);
+  assert.doesNotMatch(html, /id="autoKeyInput"/);
 });
 
 test("app.js wires the dispersal: Aave-only candidates, per-strategy tables, popup chat", () => {

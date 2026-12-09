@@ -1,0 +1,48 @@
+name: Deploy Worker (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test and deploy Flashloan.Click Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: liquidation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - name: Deploy Worker and static dashboard
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy
+      - name: Delete retired scanner Container application
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "dc12ba22417960e78cd61eb57d04a60c"
+        run: |
+          set -euo pipefail
+          apps="$(curl --fail --silent --show-error \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/containers/applications" \
+            --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")"
+          app_id="$(printf '%s' "$apps" | jq -r '.result[] | select(.name == "base-liquidation-command-center-scannercontainer") | .id' | head -n 1)"
+          if [ -n "$app_id" ]; then
+            deleted="$(curl --fail --silent --show-error --request DELETE \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/containers/applications/${app_id}" \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              --header "Content-Type: application/json")"
+            printf '%s' "$deleted" | jq -e '.success == true' >/dev/null
+            echo "Deleted retired scanner Container application: $app_id"
+          else
+            echo "Retired scanner Container application is already absent."
+          fi

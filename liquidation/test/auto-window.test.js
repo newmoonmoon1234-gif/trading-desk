@@ -103,6 +103,12 @@ async function buildWorld({ live = "true" } = {}) {
   const env = {
     ...bindings,
     LIVE_EXECUTION_ENABLED: live,
+    // Explicitly enables the legacy timed-window mechanics only inside this test harness.
+    // Production wrangler config deliberately leaves this flag unset.
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
+    // Explicitly enables the legacy timed-window mechanics only inside this test harness.
+    // Production wrangler config deliberately leaves this flag unset.
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
@@ -167,6 +173,32 @@ test("auto-window deps load", () => {
 });
 
 // --- Pure domain rules -----------------------------------------------------
+
+test("legacy scanner claim cannot retrieve a persisted key when session-key automation is disabled", needs, async () => {
+  const { env, executor } = await buildWorld();
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
+  executor.state.autoKey = "0x" + "11".repeat(32);
+  const result = await executor.claimAutoKey();
+  assert.deepEqual(result, { key: null, revoked: true });
+  assert.equal(executor.state.autoKey, null);
+  assert.equal(executor.state.mode, "manual");
+  assert.equal(executor.state.autoEnabled, false);
+});
+
+test("AUTO stays disabled unless the smart-wallet session permission gate is explicitly enabled", needs, async () => {
+  const { env, executor } = await buildWorld();
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
+  await assert.rejects(() => executor.setMode("auto", OPERATOR), /customer-owned smart-wallet session permissions/);
+  executor.state.mode = "auto"; // Simulate a legacy persisted mode that predates the gate.
+  executor.state.autoEnabled = true;
+  const proposal = await createProposal(executor);
+  const result = await executor.maybeAutoApprove(proposal.id);
+  assert.deepEqual(result, { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId: proposal.id });
+  assert.equal(executor.getProposal(proposal.id).status, "AWAITING_HUMAN_APPROVAL");
+  const status = await executor.getStatus();
+  assert.equal(status.mode, "manual");
+  assert.equal(status.autoEnabled, false);
+});
 
 test("only 1h and 4h durations exist; anything else is rejected", () => {
   assert.deepEqual(AutoWindow.AUTO_WINDOW_DURATIONS_MS, [3600000, 14400000]);
@@ -319,15 +351,17 @@ test("window start/cancel routes require the operator wallet; the read needs a s
   assert.equal(cancelled.json.active, false);
 });
 
-test("the UI offers only 1-hour and 4-hour windows, never a longer or forever option", needs, async () => {
+test("the UI explains future 1-hour and 4-hour smart-wallet sessions and keeps them disabled", needs, async () => {
   const { readFile } = await import("node:fs/promises");
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /Approve all for 1 hour/);
-  assert.match(html, /Approve all for 4 hours/);
-  const windowButtons = html.match(/Approve all for [^<]+/g) || [];
-  assert.deepEqual(windowButtons, ["Approve all for 1 hour", "Approve all for 4 hours"]);
+  assert.match(html, /1-hour trading session · coming soon/);
+  assert.match(html, /4-hour trading session · coming soon/);
+  assert.match(html, /id="window1hButton"[^>]*disabled/);
+  assert.match(html, /id="window4hButton"[^>]*disabled/);
+  assert.match(html, /temporary signing permission/i);
+  assert.match(html, /revoked/i);
+  assert.equal(/Approve all for/i.test(html), false);
   assert.equal(/forever/i.test(html), false, "no forever option in the page");
-  assert.equal(/Approve all for (8|12|24) hours/.test(html), false);
   const appJs = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   assert.match(appJs, /startAutoWindow\(3600000\)/);
   assert.match(appJs, /startAutoWindow\(14400000\)/);

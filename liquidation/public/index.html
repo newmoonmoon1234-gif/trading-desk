@@ -81,7 +81,7 @@
           <ul class="readiness-list" id="autoReadinessList">
             <li data-check="live"><i class="rdy-dot"></i><span>Live execution</span><b>—</b></li>
             <li data-check="mode"><i class="rdy-dot"></i><span>Mode AUTO</span><b>—</b></li>
-            <li data-check="key"><i class="rdy-dot"></i><span>Scanner key</span><b>—</b></li>
+            <li data-check="session"><i class="rdy-dot"></i><span>Trading permission</span><b>NOT READY</b></li>
             <li data-check="window"><i class="rdy-dot"></i><span>Approval window</span><b>—</b></li>
           </ul>
           <p id="autoReadinessSummary" class="readiness-summary muted tiny">Wallet-sign default — auto requires all four green.</p>
@@ -129,7 +129,7 @@
       <div class="tab-panel hidden" id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings">
       <section class="panel settings-panel" id="settingsPanel" aria-label="Deck settings">
         <div class="panel-head"><div><p class="kicker">YOUR DECK · DISPLAY &amp; ALERTS</p><h2>Deck settings</h2></div><button id="settingsClose" class="btn-ghost" type="button">Close</button></div>
-        <p class="muted small">These are your display preferences, saved in this browser. Profit minimums, fee caps, retained reserve, health factor and the 1-tx-per-cycle rule are fixed server policy and cannot be changed here.</p>
+        <p class="muted small">Manage your connected wallet, account history, execution mode, and display preferences here. Display preferences are saved in this browser. Profit minimums, fee caps, retained reserve, health factor and the 1-tx-per-cycle rule are fixed server policy and cannot be changed here.</p>
         <div class="settings-grid">
           <label>Density
             <select id="settingDensity">
@@ -233,27 +233,25 @@
         <div class="panel-head"><div><p class="kicker">EXECUTION MODE</p><h2>Switch execution mode</h2></div><button id="modePanelClose" class="btn-ghost" type="button">Close</button></div>
         <p class="muted small">Default mode is <strong>manual (wallet sign)</strong>: every transaction needs per-transaction approval and a signature in your browser wallet. Auto mode is opt-in and off by default.</p>
         <div class="auto-warning">
-          <strong>Warning — what AUTO does.</strong>
-          <p>In AUTO mode the scanner auto-executes qualifying opportunities <strong>without per-transaction wallet approval</strong>. The scanner's local process signs and broadcasts with its locally held key. You hand the key to the Worker once through the password field below — it is never displayed, never logged, and the Worker stores it only until the scanner claims it once, then deletes its copy. The same policy gates still apply (gross / net floors, fee caps, retained reserve, 1 tx per cycle) plus a daily cap. You can turn it off at any time with “Disable auto now”, which takes effect on the next prep decision.</p>
-          <p class="muted tiny">Auto executions are capped per day and every auto execution is logged in the Operations Room with an AUTO badge.</p>
+          <strong>AUTO is being rebuilt around customer-owned smart wallets.</strong>
+          <p>We will never ask you to paste a private key or seed phrase. When this is ready, you will create a separate trading wallet and approve a temporary permission for the bot. That permission will say exactly which strategies and contracts it can use, how much it can risk, and when it expires. The bot can submit only transactions inside those limits; you can stop the permission early.</p>
+          <p class="muted tiny">A “session key” is simply a temporary signing permission for that trading wallet. It is not your main wallet password or recovery phrase. It expires automatically and can be revoked. AUTO is disabled until this permission system is implemented and independently tested.</p>
         </div>
-        <p class="muted small">Enabling AUTO needs the operator wallet + an explicit click — no token, no typed phrase. The server refuses the change from any other wallet.</p>
+        <p class="muted small">AUTO is not available yet. Wallet-sign mode remains available while smart-wallet permissions are built.</p>
         <div class="mode-panel-buttons">
-          <button id="enableAutoButton" class="btn-danger" type="button" disabled>Enable AUTO execution</button>
+          <button id="enableAutoButton" class="btn-danger" type="button" disabled>AUTO unavailable — secure wallet setup in progress</button>
           <button id="switchManualButton" class="btn-ghost" type="button">Switch to wallet sign</button>
         </div>
         <p id="modePanelError" class="form-error" role="alert"></p>
-        <div id="autoKeySection" class="auto-key-section">
-          <strong>Auto-mode key — one-time handoff.</strong>
-          <p class="auto-key-warning">The desk requires wallet login, and only the operator wallet can hand off a key. Your key is sent to the Worker only as a one-time handoff, stored only in the Executor's state, and deleted the moment the scanner claims it once. It is never displayed, never logged, and never leaves the scanner after that. Auto execution cannot fire until the scanner reports it holds the key.</p>
-          <label class="approval-label" for="autoKeyInput">Operator private key for scanner auto-sign (0x + 64 hex — never exposed by WalletConnect; paste once for handoff)</label>
-          <input id="autoKeyInput" class="approval-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…">
-          <div class="mode-panel-buttons">
-            <button id="submitAutoKeyButton" class="btn-danger" type="button">Send key to Worker</button>
-            <button id="removeAutoKeyButton" class="btn-ghost hidden" type="button">Remove key</button>
-          </div>
-          <p id="autoKeyState" class="muted small">No auto key stored.</p>
-          <p id="autoKeyError" class="form-error" role="alert"></p>
+        <div class="auto-key-section" aria-label="Smart wallet setup">
+          <strong>How automatic trading will work</strong>
+          <ol class="small">
+            <li>Create a separate trading wallet inside Flashloan.Click. Your connected wallet remains the owner and recovery authority.</li>
+            <li>Review the temporary permission: approved strategies, tokens, contracts, trade limits, and fees.</li>
+            <li>Choose 1 hour or 4 hours, then confirm the permission in your wallet.</li>
+            <li>The bot can submit only permitted trades until expiry. You can revoke it earlier from Settings.</li>
+          </ol>
+          <p class="muted small">This setup is not live yet. No session key is created or stored today, and AUTO stays disabled until the smart-account contracts and recovery flow pass tests.</p>
         </div>
       </section>
 
@@ -436,12 +434,12 @@
             <p class="muted tiny">Emergency pause calls the existing kill switch (POST /api/executor/auto/disable). It stops AUTO execution only — discovery keeps running, and manual wallet-sign approval is unaffected.</p>
             <div class="timed-approval" id="timedApproval">
               <h3>Timed auto-approval</h3>
-              <p class="muted small">Auto-approval only runs inside a timed window — 1 hour or 4 hours, never longer. A window waives only the per-transaction manual approval: deterministic validation, gates, caps, and the daily limit still apply to every proposal. When the window lapses, approvals return to manual immediately.</p>
+              <p class="muted small">A future 1-hour or 4-hour session will grant a limited trading permission to your separate smart wallet. It will not authorize unrestricted transfers. The permission expires automatically and can be revoked early.</p>
               <p id="autoWindowStatus" class="muted small">No timed window is live — approvals need the operator, one at a time.</p>
-              <p class="muted small">Starting a window needs the operator wallet + a click — no token, no typed phrase. AUTO mode must already be on.</p>
+              <p class="muted small">The 1-hour and 4-hour session controls will appear here after smart-wallet authorization is ready.</p>
               <div class="timed-approval-buttons">
-                <button id="window1hButton" class="btn-ghost" type="button" disabled>Approve all for 1 hour</button>
-                <button id="window4hButton" class="btn-ghost" type="button" disabled>Approve all for 4 hours</button>
+                <button id="window1hButton" class="btn-ghost" type="button" disabled>1-hour trading session · coming soon</button>
+                <button id="window4hButton" class="btn-ghost" type="button" disabled>4-hour trading session · coming soon</button>
                 <button id="windowCancelButton" class="btn-ghost hidden" type="button">End window early</button>
               </div>
               <p id="autoWindowState" class="muted tiny" aria-live="polite"></p>

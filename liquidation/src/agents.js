@@ -1778,6 +1778,21 @@ export class ExecutorAgent extends Agent {
   };
 
   async getStatus() {
+    // Retire persisted legacy auto state as soon as this Executor is read.
+    // The old scanner key handoff is not a customer permission system.
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true" &&
+        (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true || this.state.autoEnabled === true || this.state.mode === "auto" || this.state.autoApprovalWindow)) {
+      this.setState({
+        ...this.state,
+        autoKey: null,
+        autoKeyClaimed: false,
+        autoKeyRevoked: true,
+        scannerKeyPresent: false,
+        autoEnabled: false,
+        mode: "manual",
+        autoApprovalWindow: null
+      });
+    }
     // NEVER return the auto-mode key: /api/status is a public GET and
     // feeds the dashboard, the Manager chat, and the scheduled handler.
     // Booleans about the key (stored / claimed / scanner holds one)
@@ -1983,8 +1998,10 @@ export class ExecutorAgent extends Agent {
    * (0x + 64 hex chars, not all-zero) and never logs or returns it.
    */
   async storeAutoKey(key, actingAddress) {
-    // Operator only: the acting wallet comes from a verified session.
     requireOperatorWallet(this.env, actingAddress);
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+      throw new Error("Legacy private-key automation is disabled. Session-key smart-wallet automation is not available yet.");
+    }
     const candidate = String(key || "").trim();
     if (!isValidOperatorPrivateKey(candidate)) {
       throw new Error("Invalid operator private key: expected 0x followed by 64 hex characters");
@@ -2006,6 +2023,24 @@ export class ExecutorAgent extends Agent {
    * revocation flag so the scanner drops its local copy.
    */
   async claimAutoKey() {
+    // Never hand a legacy private key to the scanner in production.
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+      const hadKey = this.state.autoKey != null;
+      const legacyKeyState = hadKey || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true;
+      if (legacyKeyState) {
+        this.setState({
+          ...this.state,
+          autoKey: null,
+          autoKeyClaimed: false,
+          autoKeyRevoked: true,
+          scannerKeyPresent: false,
+          autoEnabled: false,
+          mode: "manual",
+          autoApprovalWindow: null
+        });
+      }
+      return { key: null, revoked: legacyKeyState || this.state.autoKeyRevoked === true };
+    }
     if (this.state.autoKey) {
       const key = this.state.autoKey;
       this.setState({ ...this.state, autoKey: null, autoKeyClaimed: true, autoKeyRevoked: false });
@@ -2041,10 +2076,26 @@ export class ExecutorAgent extends Agent {
 
   /** Booleans only — the key itself is never exposed. */
   async getAutoKeyStatus() {
-    return {
-      keyStored: this.state.autoKey != null,
-      keyClaimed: this.state.autoKeyClaimed === true
-    };
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE === "true") {
+      return {
+        keyStored: this.state.autoKey != null,
+        keyClaimed: this.state.autoKeyClaimed === true
+      };
+    }
+    // Purge any key left by the retired handoff path.
+    if (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true || this.state.autoEnabled === true || this.state.autoApprovalWindow) {
+      this.setState({
+        ...this.state,
+        autoKey: null,
+        autoKeyClaimed: false,
+        autoKeyRevoked: true,
+        scannerKeyPresent: false,
+        autoEnabled: false,
+        mode: "manual",
+        autoApprovalWindow: null
+      });
+    }
+    return { keyStored: false, keyClaimed: false, scannerKeyPresent: false, legacyAutoDisabled: true };
   }
 
   /** Scanner-reported: whether the scanner holds a local key (boolean only, from the snapshot push). */
@@ -2468,6 +2519,8 @@ export class ExecutorAgent extends Agent {
    * anything that fails it.
    */
   async maybeAutoApprove(proposalId) {
+    // No automatic signing until the audited smart-account session-key
+    // path is deployed. A timed window alone is not a wallet permission.
     const proposal = this.getProposal(proposalId);
     if (!proposal) throw new Error("Proposal not found");
     if (proposal.status !== "AWAITING_HUMAN_APPROVAL") return { approved: false, reason: "proposal_not_awaiting_approval", proposalId };
@@ -2477,6 +2530,9 @@ export class ExecutorAgent extends Agent {
     }
     if ((this.state.mode || "manual") !== "auto") return { approved: false, reason: "mode_manual", proposalId };
     if (this.state.autoEnabled !== true) return { approved: false, reason: "auto_disabled", proposalId };
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+      return { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId };
+    }
     if (this.env.LIVE_EXECUTION_ENABLED !== "true") return { approved: false, reason: "live_disabled", proposalId };
     const maxPerDay = Number(this.env.MAX_AUTO_EXECUTIONS_PER_DAY || this.state.autoCaps?.maxPerDay || 5);
     const today = autoDayCount(this.state);
@@ -2568,8 +2624,11 @@ export class ExecutorAgent extends Agent {
     // No typed phrase anymore (owner direction 2026-11-29) — the
     // operator wallet + the explicit click is the authorization.
     requireOperatorWallet(this.env, actingAddress);
+    if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+      throw new Error("Timed AUTO sessions are disabled until customer-owned smart-wallet session permissions are implemented and audited.");
+    }
     if ((this.state.mode || "manual") !== "auto" || this.state.autoEnabled !== true) {
-      throw new Error("auto_mode_not_enabled: enable AUTO mode first (the window rides on the existing auto-mode signing path)");
+      throw new Error("auto_mode_not_enabled: enable AUTO mode first");
     }
     const window = createAutoApprovalWindow(durationMs, Date.now());
     this.setState({ ...this.state, autoApprovalWindow: window });
@@ -2612,6 +2671,9 @@ export class ExecutorAgent extends Agent {
     const next = String(mode || "").toLowerCase();
     if (next !== "manual" && next !== "auto") throw new Error("Mode must be manual or auto");
     if (next === "auto") {
+      if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
+        throw new Error("AUTO is disabled until customer-owned smart-wallet session permissions are implemented and audited.");
+      }
       this.setState({ ...this.state, mode: "auto", autoEnabled: true, autoCaps: { maxPerDay: Number(this.env.MAX_AUTO_EXECUTIONS_PER_DAY || this.state.autoCaps?.maxPerDay || 5) } });
       await recordOpsEvent(this.env, "executor", "auto_enabled", "Auto execution was enabled by the operator. Auto-approval still needs a live timed window (1h or 4h).", { mode: "auto" });
       await recordOpsEvent(this.env, "executor", "mode_changed", "Execution mode changed to auto.", { mode: "auto" });

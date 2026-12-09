@@ -606,6 +606,7 @@ async function buildWorld({ live = "true", env: extraEnv = {} } = {}) {
   const env = {
     ...bindings,
     LIVE_EXECUTION_ENABLED: live,
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
