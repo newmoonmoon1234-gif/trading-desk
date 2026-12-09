@@ -41,7 +41,7 @@
       {
         "name": "OperationsRoom",
         "class_name": "OperationsRoom"
-      },
+      }
     ]
   },
   "migrations": [
