@@ -1392,14 +1392,14 @@ function renderMode() {
   $("#modePill").className = `mode-pill ${autoOn ? "pill-auto" : "pill-manual"}`;
   $("#modeTitle").textContent = autoOn ? "Auto execution" : "Wallet sign";
   $("#modeDetail").textContent = autoOn
-    ? "AUTO — qualifying proposals can be approved by a live 1h/4h window and signed by the scanner's local key. Policy floors, fee caps, and the daily auto cap still apply. Kill switch returns you to wallet-sign immediately."
+    ? "AUTO is not available until the smart-wallet session permission system is deployed. Use wallet-sign mode for now."
     : "Default production mode. Every transaction requires an explicit Approve in the desk, then sign & send in your connected browser wallet. Fully auto is available only with an operator key handoff plus a timed 1h or 4h approval window.";
   $("#modeCapLine").textContent = autoOn ? `${capText}${todayText}` : capText;
   $("#killAutoButton").classList.toggle("hidden", !autoOn);
   const panel = $("#modePanel");
   if (panel && !panel.classList.contains("hidden")) {
     // No phrase, no token: the operator wallet + the click enables AUTO.
-    $("#enableAutoButton").disabled = autoOn || !isOperatorWallet();
+    $("#enableAutoButton").disabled = true;
   }
   renderAutoWindow();
   renderAutoReadiness();
@@ -1419,9 +1419,7 @@ function renderAutoReadiness() {
   const policy = state.policy || {};
   const live = policy.liveExecutionEnabled === true || executor.liveExecutionEnabled === true;
   const modeAuto = effectiveMode() === "auto";
-  const keyOk = executor.scannerKeyPresent === true
-    || state.autoKeyStatus?.keyClaimed === true
-    || state.autoKeyStatus?.keyStored === true;
+  const sessionReady = executor.smartWalletSessionReady === true;
   const window = executor.autoApprovalWindow || null;
   const windowActive = window && Number(window.expiresAt) > Date.now();
 
@@ -1436,12 +1434,10 @@ function renderAutoReadiness() {
       label: modeAuto ? "AUTO" : "WALLET",
       warn: false
     },
-    key: {
-      ready: keyOk && (executor.scannerKeyPresent === true || state.autoKeyStatus?.keyClaimed === true),
-      label: executor.scannerKeyPresent === true
-        ? "CLAIMED"
-        : (state.autoKeyStatus?.keyStored === true ? "STORED" : "NONE"),
-      warn: state.autoKeyStatus?.keyStored === true && executor.scannerKeyPresent !== true
+    session: {
+      ready: sessionReady,
+      label: sessionReady ? "AUTHORIZED" : "NOT READY",
+      warn: false
     },
     window: {
       ready: windowActive,
@@ -1467,19 +1463,19 @@ function renderAutoReadiness() {
     if (b) b.textContent = c.label;
   }
 
-  const armed = checks.live.ready && checks.mode.ready && checks.key.ready && checks.window.ready;
+  const armed = checks.live.ready && checks.mode.ready && checks.session.ready && checks.window.ready;
   const partial = !armed && (checks.mode.ready || checks.key.ready || checks.window.ready || checks.live.ready);
   if (summary) {
     summary.classList.remove("is-armed", "is-partial");
     if (armed) {
       summary.classList.add("is-armed");
-      summary.textContent = "AUTO ARMED — window live, key with scanner, policy gates still apply. Kill switch is one click.";
+      summary.textContent = "AUTO ARMED — smart-wallet permission active, policy gates still apply. Revoke is one click.";
     } else if (partial) {
       summary.classList.add("is-partial");
       const missing = [];
       if (!checks.live.ready) missing.push("live execution");
       if (!checks.mode.ready) missing.push("AUTO mode");
-      if (!checks.key.ready) missing.push("scanner key");
+      if (!checks.session.ready) missing.push("smart-wallet permission");
       if (!checks.window.ready) missing.push("1h/4h window");
       summary.textContent = `Almost — still need: ${missing.join(", ")}.`;
     } else {
@@ -1533,15 +1529,13 @@ function renderAutoWindow() {
     statusEl.textContent = `Timed window LIVE · ${window.durationLabel || "timed"} · ends ${until} (about ${remainingMin} min left). Auto-approval flows only inside this window.`;
     if (stateEl) stateEl.textContent = "";
   } else {
-    statusEl.textContent = autoOn
-      ? "No timed window is live — approvals need the operator, one at a time. Start a 1-hour or 4-hour window below."
-      : "No timed window is live. Enable AUTO mode first — a window only works on the existing auto-mode signing path.";
+    statusEl.textContent = "Automatic trading sessions are not available yet. The 1-hour and 4-hour options will activate after smart-wallet permissions are deployed.";
   }
   if (cancelBtn) cancelBtn.classList.toggle("hidden", !active);
   // No phrase, no token: the operator wallet + the click starts the window.
   for (const id of ["#window1hButton", "#window4hButton"]) {
     const btn = $(id);
-    if (btn) btn.disabled = !autoOn || !isOperatorWallet();
+    if (btn) btn.disabled = true;
   }
 }
 async function startAutoWindow(durationMs) {
@@ -1605,24 +1599,7 @@ async function renderAutoKey() {
   renderAutoReadiness();
 }
 async function submitAutoKey() {
-  const input = $("#autoKeyInput");
-  const errorEl = $("#autoKeyError");
-  if (errorEl) errorEl.textContent = "";
-  const key = input ? input.value.trim() : "";
-  if (input) input.value = ""; // clear immediately — never linger in the DOM
-  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) {
-    if (errorEl) errorEl.textContent = "Enter a valid operator private key: 0x followed by 64 hex characters.";
-    return;
-  }
-  try {
-    await api("/api/executor/auto-key", { method: "POST", body: JSON.stringify({ key }) });
-    showToast("Key received — waiting for the scanner to claim it.");
-    await renderAutoKey();
-    await loadOpsEvents(true);
-  } catch (error) {
-    if (errorEl) errorEl.textContent = error.message || "Key handoff failed.";
-    showToast(error.message || "Key handoff failed.");
-  }
+  showToast("Private-key entry has been removed. Flashloan.Click will never ask you for a wallet private key or recovery phrase.");
 }
 async function removeAutoKey() {
   const errorEl = $("#autoKeyError");

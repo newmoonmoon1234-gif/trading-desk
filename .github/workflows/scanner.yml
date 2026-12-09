@@ -1,0 +1,73 @@
+name: Base scanner (one-shot)
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: base-mainnet-scanner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan Base and publish snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: liquidation/scanner
+    env:
+      BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+      SOLIDRPC_RPC_URL: ${{ secrets.SOLIDRPC_RPC_URL || 'https://rpc.solidrpc.io/evm/8453' }}
+      SOLIDRPC_API_KEY: ${{ secrets.SOLIDRPC_API_KEY }}
+      COMMAND_CENTER_URL: https://flashloan.click
+      MONITOR_ADAPTER_TOKEN: ${{ secrets.MONITOR_ADAPTER_TOKEN }}
+      SCANNER_PREP_TOKEN: ${{ secrets.SCANNER_PREP_TOKEN }}
+      OPERATOR_ADDRESS: "0x6E57597d15E7069e60b2b98F136b1e109C23cBf2"
+      DEX_ARBITRAGE_EXECUTOR_ADDRESS: "0xd98c528da54284c47c5df4b23879c9516b1945aa"
+      CHAIN_ID: "8453"
+      MAX_USERS: "1000"
+      SCANNER_CONCURRENCY: "1"
+      MAX_INDEX_LAG: "300"
+      WATCH_HF: "1.15"
+      PREPARE_ENABLED: "true"
+      AUTO_SIGNING_ENABLED: "false"
+      DEX_ARBITRAGE_ENABLED: "true"
+      ARB_ALLOW_ANY_PAIR: "false"
+      ARB_PAIRS: "WETH/USDC,WETH/USDbC"
+      DEX_ARBITRAGE_PREPARE_ENABLED: "false"
+      DEX_ARBITRAGE_EXECUTION_ENABLED: "false"
+      MORPHO_ENABLED: "true"
+      MORPHO_ALLOW_ANY_MARKET: "false"
+      MORPHO_MARKET_ALLOWLIST: "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836"
+      MORPHO_APPROVED_ASSETS: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913,0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+      MORPHO_MAX_MARKETS_PER_CYCLE: "5"
+      MORPHO_MARKET_REFRESH_MS: "300000"
+      MORPHO_MIN_NET_YIELD_BPS: "50"
+      MORPHO_MAX_SUPPLY_USD: "10000"
+      MORPHO_PREPARE_ENABLED: "false"
+      MORPHO_EXECUTION_ENABLED: "false"
+      NODE_ENV: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: liquidation/scanner/package-lock.json
+      - name: Install scanner dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run one scan cycle
+        run: node index.mjs
+      - name: Explain missing credentials
+        if: failure()
+        run: |
+          if [ -z "$MONITOR_ADAPTER_TOKEN" ] || [ -z "$SCANNER_PREP_TOKEN" ]; then
+            echo "::error::Add MONITOR_ADAPTER_TOKEN and SCANNER_PREP_TOKEN as GitHub Actions repository secrets. They must match the Cloudflare Worker secrets."
+          fi

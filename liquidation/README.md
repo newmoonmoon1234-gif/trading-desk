@@ -1,6 +1,6 @@
 # Flashloan.Click
 
-A Cloudflare Workers control plane and dashboard for the existing Base / Aave V3 liquidation scanner in `scanner/`. The scanner remains a separate local Node.js process; this repository does not replace it with a Worker cron scan.
+A Cloudflare Workers control plane and dashboard for the existing Base / Aave V3 liquidation scanner in `scanner/`. The scanner runs as a one-shot Node.js job from GitHub Actions (not as a Cloudflare Container), while the Worker receives snapshots and prepared proposals over HTTPS.
 
 ## Runtime layout
 

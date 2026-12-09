@@ -13,7 +13,6 @@ const files = [
   "src/domain/execution-validation.js",
   "src/domain/history.js",
   "src/domain/schedule.js",
-  "src/scanner-container.js",
   "src/mcp.js",
   "src/domain/mcp-token.js",
   "public/app.js"
@@ -35,12 +34,11 @@ try {
   if (config.compatibility_date !== "2026-11-26") throw new Error("Unexpected compatibility date");
   if (!config.ai?.binding || config.ai.binding !== "AI") throw new Error("Workers AI binding missing");
   if (config.vars?.AI_MODEL !== "@cf/zai-org/glm-4.7-flash") throw new Error("AI_MODEL must be @cf/zai-org/glm-4.7-flash");
-  if (config.vars?.AI_REASONING_MODEL !== "@cf/openai/gpt-oss-120b") throw new Error("AI_REASONING_MODEL must remain @cf/openai/gpt-oss-120b for Director/tuning");
+  if (config.vars?.AI_REASONING_MODEL !== config.vars?.AI_MODEL) throw new Error("AI_REASONING_MODEL must match AI_MODEL to avoid the separate high-cost reasoning model");
   if (config.observability?.redact_query_string !== true) throw new Error("observability.redact_query_string must be true to avoid retaining request query strings in logs and traces");
   const bindings = config.durable_objects?.bindings || [];
-  const container = (config.containers || []).find((item) => item.class_name === "ScannerContainer");
-  if (!container || container.scheduling_policy !== "durable_object" || !container.images?.scanner?.dockerfile) throw new Error("ScannerContainer image configuration missing");
-  const required = ["ManagerAgent", "MonitorAgent", "ExecutorAgent", "OperationsRoom", "ScannerContainer"];
+  if ((config.containers || []).length) throw new Error("Cloudflare Containers are not allowed in the Free-plan deployment");
+  const required = ["ManagerAgent", "MonitorAgent", "ExecutorAgent", "OperationsRoom"];
   for (const name of required) {
     if (!bindings.some((binding) => binding.name === name && binding.class_name === name)) throw new Error(`Durable Object binding missing: ${name}`);
   }

@@ -1983,8 +1983,10 @@ export class ExecutorAgent extends Agent {
    * (0x + 64 hex chars, not all-zero) and never logs or returns it.
    */
   async storeAutoKey(key, actingAddress) {
-    // Operator only: the acting wallet comes from a verified session.
     requireOperatorWallet(this.env, actingAddress);
+    // The legacy server-to-scanner private-key handoff is retired. The
+    // customer-facing replacement will be a bounded smart-account session.
+    throw new Error("Legacy private-key automation is disabled. Session-key smart-wallet automation is not available yet.");
     const candidate = String(key || "").trim();
     if (!isValidOperatorPrivateKey(candidate)) {
       throw new Error("Invalid operator private key: expected 0x followed by 64 hex characters");
@@ -2041,10 +2043,21 @@ export class ExecutorAgent extends Agent {
 
   /** Booleans only — the key itself is never exposed. */
   async getAutoKeyStatus() {
-    return {
-      keyStored: this.state.autoKey != null,
-      keyClaimed: this.state.autoKeyClaimed === true
-    };
+    // Purge any key left by the retired handoff path. Do not return or
+    // preserve key material after this migration.
+    if (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.autoEnabled === true || this.state.autoApprovalWindow) {
+      this.setState({
+        ...this.state,
+        autoKey: null,
+        autoKeyClaimed: false,
+        autoKeyRevoked: true,
+        scannerKeyPresent: false,
+        autoEnabled: false,
+        mode: "manual",
+        autoApprovalWindow: null
+      });
+    }
+    return { keyStored: false, keyClaimed: false, scannerKeyPresent: false, legacyAutoDisabled: true };
   }
 
   /** Scanner-reported: whether the scanner holds a local key (boolean only, from the snapshot push). */
@@ -2468,6 +2481,11 @@ export class ExecutorAgent extends Agent {
    * anything that fails it.
    */
   async maybeAutoApprove(proposalId) {
+    // No automatic signing until the audited smart-account session-key
+    // path is deployed. A timed window alone is not a wallet permission.
+    if (this.env.AUTO_SESSION_KEYS_ENABLED !== "true") {
+      return { approved: false, reason: "smart_wallet_session_keys_not_enabled", proposalId };
+    }
     const proposal = this.getProposal(proposalId);
     if (!proposal) throw new Error("Proposal not found");
     if (proposal.status !== "AWAITING_HUMAN_APPROVAL") return { approved: false, reason: "proposal_not_awaiting_approval", proposalId };
@@ -2568,8 +2586,11 @@ export class ExecutorAgent extends Agent {
     // No typed phrase anymore (owner direction 2026-11-29) — the
     // operator wallet + the explicit click is the authorization.
     requireOperatorWallet(this.env, actingAddress);
+    if (this.env.AUTO_SESSION_KEYS_ENABLED !== "true") {
+      throw new Error("Timed AUTO sessions are disabled until customer-owned smart-wallet session permissions are implemented and audited.");
+    }
     if ((this.state.mode || "manual") !== "auto" || this.state.autoEnabled !== true) {
-      throw new Error("auto_mode_not_enabled: enable AUTO mode first (the window rides on the existing auto-mode signing path)");
+      throw new Error("auto_mode_not_enabled: enable AUTO mode first");
     }
     const window = createAutoApprovalWindow(durationMs, Date.now());
     this.setState({ ...this.state, autoApprovalWindow: window });
@@ -2612,6 +2633,9 @@ export class ExecutorAgent extends Agent {
     const next = String(mode || "").toLowerCase();
     if (next !== "manual" && next !== "auto") throw new Error("Mode must be manual or auto");
     if (next === "auto") {
+      if (this.env.AUTO_SESSION_KEYS_ENABLED !== "true") {
+        throw new Error("AUTO is disabled until customer-owned smart-wallet session permissions are implemented and audited.");
+      }
       this.setState({ ...this.state, mode: "auto", autoEnabled: true, autoCaps: { maxPerDay: Number(this.env.MAX_AUTO_EXECUTIONS_PER_DAY || this.state.autoCaps?.maxPerDay || 5) } });
       await recordOpsEvent(this.env, "executor", "auto_enabled", "Auto execution was enabled by the operator. Auto-approval still needs a live timed window (1h or 4h).", { mode: "auto" });
       await recordOpsEvent(this.env, "executor", "mode_changed", "Execution mode changed to auto.", { mode: "auto" });

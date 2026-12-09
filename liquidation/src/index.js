@@ -7,9 +7,8 @@ import { normalizeWalletAddress, WALLET_ACCOUNT_ACTIVITY_TYPES } from "./domain/
 import { isOperatorAddress } from "./domain/operator-auth.js";
 import { handleMcpRequest } from "./mcp.js";
 import { generateMcpToken, hashMcpToken } from "./domain/mcp-token.js";
-import { ScannerContainer } from "./scanner-container.js";
 
-export { ManagerAgent, MonitorAgent, ExecutorAgent, OperationsRoom, ScannerContainer };
+export { ManagerAgent, MonitorAgent, ExecutorAgent, OperationsRoom };
 
 // Access model (owner direction 2026-11-29 — this replaces the old
 // open console + shared-secret model; see AGENTS.md):
@@ -962,14 +961,17 @@ async function handleApi(request, env, ctx) {
       const manager = await getAgentByName(env.ManagerAgent, "operator-console");
       const monitor = await getAgentByName(env.MonitorAgent, "base-mainnet");
       const executor = await getAgentByName(env.ExecutorAgent, "base-mainnet");
-      const scanner = env.ScannerContainer?.getByName ? env.ScannerContainer.getByName("base-mainnet") : null;
-      const [managerState, monitorState, executorState, monitorChatHistory, executorChatHistory, scannerRuntime] = await Promise.all([
+      const [managerState, monitorState, executorState, monitorChatHistory, executorChatHistory] = await Promise.all([
         manager.getStatus(), monitor.getSnapshot(), executor.getStatus(),
-        monitor.getChatHistory(), executor.getChatHistory(),
-        scanner
-          ? scanner.getStatus().catch((error) => ({ status: "unavailable", running: false, lastError: String(error?.message || error).slice(0, 200) }))
-          : Promise.resolve({ status: "not_configured", running: false, lastError: "ScannerContainer binding unavailable in this runtime" })
+        monitor.getChatHistory(), executor.getChatHistory()
       ]);
+      const scannerRuntime = {
+        status: "external_scheduler",
+        scheduler: "GitHub Actions",
+        running: false,
+        lastError: null,
+        note: "The scanner runs as a short-lived GitHub Actions job; its latest completed cycle is shown in Monitor status."
+      };
       const strategies = createDefaultRegistry({ env }).getAllStatuses();
       return json({
         app: "Flashloan.Click",
@@ -1247,13 +1249,8 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
-    // Keep the single production scanner process supervised independently of the agent jobs.
-    const scanner = env.ScannerContainer?.getByName ? env.ScannerContainer.getByName("base-mainnet") : null;
-    if (scanner) {
-      ctx.waitUntil(scanner.ensureRunning().catch((error) => {
-        console.error(JSON.stringify({ message: "scanner container supervision failed", error: String(error?.message || error).slice(0, 200) }));
-      }));
-    }
+    // Scanner discovery is scheduled by the public-repository GitHub Actions
+    // runner. This Worker cron only coordinates lightweight Manager jobs.
 
     // Operating schedule (Phase 11): every job runs through the
     // Manager's single coordination point (runScheduledJob), which
