@@ -93,8 +93,6 @@ const REQUIRED_IDS = [
   "loginScreen", "loginEntryBanner", "loginChecks", "loginTermsCheck",
   "loginPrivacyCheck", "loginAcceptedNote", "loginAddressLine",
   "loginConnectButton", "loginSignInButton", "loginError",
-  "autoKeySection", "autoKeyInput", "submitAutoKeyButton", "removeAutoKeyButton",
-  "autoKeyState", "autoKeyError",
   "managerControlPanel", "tuningList", "tuningHealing", "resetTuningButton",
   "tuningResetState", "tuningHistory",
   "railMonitorState", "railExecutorState", "railManagerState",
@@ -158,7 +156,7 @@ test("live policy lives on the Terms page, not the dashboard", () => {
   assert.doesNotMatch(termsHtml, /type="password"/i);
 });
 
-test("HTML has a wallet login gate + entry banner; the only password input is the auto-key handoff", () => {
+test("HTML has a wallet login gate + entry banner and never asks for a private key", () => {
   // Owner direction 2026-11-29: the desk opens only after wallet
   // login. Logged-out visitors see only the login screen + entry
   // banner — no desk data, no proposals, no controls.

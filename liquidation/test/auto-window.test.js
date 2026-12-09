@@ -105,10 +105,10 @@ async function buildWorld({ live = "true" } = {}) {
     LIVE_EXECUTION_ENABLED: live,
     // Explicitly enables the legacy timed-window mechanics only inside this test harness.
     // Production wrangler config deliberately leaves this flag unset.
-    AUTO_SESSION_KEYS_ENABLED: "true",
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     // Explicitly enables the legacy timed-window mechanics only inside this test harness.
     // Production wrangler config deliberately leaves this flag unset.
-    AUTO_SESSION_KEYS_ENABLED: "true",
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
@@ -176,7 +176,7 @@ test("auto-window deps load", () => {
 
 test("legacy scanner claim cannot retrieve a persisted key when session-key automation is disabled", needs, async () => {
   const { env, executor } = await buildWorld();
-  delete env.AUTO_SESSION_KEYS_ENABLED;
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
   executor.state.autoKey = "0x" + "11".repeat(32);
   const result = await executor.claimAutoKey();
   assert.deepEqual(result, { key: null, revoked: true });
@@ -187,7 +187,7 @@ test("legacy scanner claim cannot retrieve a persisted key when session-key auto
 
 test("AUTO stays disabled unless the smart-wallet session permission gate is explicitly enabled", needs, async () => {
   const { env, executor } = await buildWorld();
-  delete env.AUTO_SESSION_KEYS_ENABLED;
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
   await assert.rejects(() => executor.setMode("auto", OPERATOR), /customer-owned smart-wallet session permissions/);
   const proposal = await createProposal(executor);
   const result = await executor.maybeAutoApprove(proposal.id);

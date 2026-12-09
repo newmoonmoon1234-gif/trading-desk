@@ -91,6 +91,7 @@ async function buildWorld({ live = "false", prepToken = "prep-secret", monitorTo
   const env = {
     ...bindings,
     LIVE_EXECUTION_ENABLED: live,
+    LEGACY_AUTO_KEY_TEST_MODE: "true",
     EXPECTED_EXECUTOR_ADDRESS: SNIPER,
     OPERATOR_ADDRESS: OPERATOR,
     MAX_AUTO_EXECUTIONS_PER_DAY: "5",
@@ -162,6 +163,7 @@ test("scanner endpoints: missing token -> 401, wrong token -> 403, unconfigured 
 
 test("legacy auto-key handoff is rejected even for the operator", needsRoutes, async () => {
   const { env } = await buildWorld({ live: "true" });
+  delete env.LEGACY_AUTO_KEY_TEST_MODE;
   const operatorSession = await loginAs(env, operatorWallet);
   const result = await callApi(env, "POST", "/api/executor/auto-key", {
     session: operatorSession,
