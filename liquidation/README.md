@@ -68,25 +68,13 @@ clients send it as `Authorization: Bearer <token>`. Only the configured
 operator wallet can rotate or revoke the token. MCP tools are read-only in this
 first version.
 
-## Production scanner runtime
+## Production scanner runtime — Free-plan architecture
 
-The production scanner runs as one Cloudflare Container managed by the
-`ScannerContainer` Durable Object. The Worker's one-minute cron supervises
-that instance and exposes its status in `/api/status` as `scannerRuntime`.
-The scanner pushes Aave, DEX, and Morpho discovery snapshots into the existing
-Monitor and Operations Room flows.
+The Cloudflare Container scanner has been removed because Containers require Workers Paid. The scanner now runs as a short-lived GitHub Actions job every five minutes; it performs one scan, publishes its snapshot and proposals over HTTPS, then exits. The Worker no longer starts or supervises a long-running scanner container.
 
-The container receives `BASE_RPC_URL`, `SOLIDRPC_API_KEY`,
-`MONITOR_ADAPTER_TOKEN`, and `SCANNER_PREP_TOKEN` from Worker secrets.
-The GitLab `deploy-production` job requires a masked `CLOUDFLARE_API_TOKEN`
-and the existing `SOLIDRPC_API_KEY` variable; it builds the Docker image and
-deploys the Worker and container together. Container filesystem snapshots
-checkpoint the scanner index every five minutes.
+Configure the GitHub Actions repository secrets described in `docs/FREE-PLAN-RUNTIME.md` before enabling scanner runs. The workflow uses `PREPARE_ENABLED=true` to prepare Aave proposals for manual browser-wallet approval and `AUTO_SIGNING_ENABLED=false`. It never receives an operator private key. DEX and Morpho preparation/execution remain disabled in the scanner job.
 
-Production starts in discovery-only mode: `PREPARE_ENABLED=false` and
-`AUTO_SIGNING_ENABLED=false`. No operator private key is included in the
-image or passed into the container. Existing manual wallet approval and
-receipt verification remain the only enabled Aave execution path.
+The remaining Worker runtime uses SQLite-backed Durable Objects and one Cron Trigger, both available on Workers Free within documented limits. Workers AI uses GLM-4.7-Flash, which is eligible on Free and includes 10,000 Neurons/day. On a Paid plan, AI usage above that daily allocation can be billed. See `docs/FREE-PLAN-RUNTIME.md` for the limits, required GitHub secrets, and manual deploy steps.
 
 ## Local scanner configuration
 
