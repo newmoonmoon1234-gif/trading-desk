@@ -1781,7 +1781,7 @@ export class ExecutorAgent extends Agent {
     // Retire persisted legacy auto state as soon as this Executor is read.
     // The old scanner key handoff is not a customer permission system.
     if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true" &&
-        (this.state.autoKey != null || this.state.autoEnabled === true || this.state.mode === "auto" || this.state.autoApprovalWindow)) {
+        (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true || this.state.autoEnabled === true || this.state.mode === "auto" || this.state.autoApprovalWindow)) {
       this.setState({
         ...this.state,
         autoKey: null,
@@ -2026,7 +2026,8 @@ export class ExecutorAgent extends Agent {
     // Never hand a legacy private key to the scanner in production.
     if (this.env.LEGACY_AUTO_KEY_TEST_MODE !== "true") {
       const hadKey = this.state.autoKey != null;
-      if (hadKey || this.state.autoKeyClaimed === true) {
+      const legacyKeyState = hadKey || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true;
+      if (legacyKeyState) {
         this.setState({
           ...this.state,
           autoKey: null,
@@ -2038,7 +2039,7 @@ export class ExecutorAgent extends Agent {
           autoApprovalWindow: null
         });
       }
-      return { key: null, revoked: hadKey || this.state.autoKeyRevoked === true };
+      return { key: null, revoked: legacyKeyState || this.state.autoKeyRevoked === true };
     }
     if (this.state.autoKey) {
       const key = this.state.autoKey;
@@ -2082,7 +2083,7 @@ export class ExecutorAgent extends Agent {
       };
     }
     // Purge any key left by the retired handoff path.
-    if (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.autoEnabled === true || this.state.autoApprovalWindow) {
+    if (this.state.autoKey != null || this.state.autoKeyClaimed === true || this.state.scannerKeyPresent === true || this.state.autoEnabled === true || this.state.autoApprovalWindow) {
       this.setState({
         ...this.state,
         autoKey: null,
