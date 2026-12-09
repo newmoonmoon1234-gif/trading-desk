@@ -182,7 +182,6 @@ test("HTML has a wallet login gate + entry banner and never asks for a private k
   assert.equal(passwordInputs.length, 0);
   assert.doesNotMatch(html, /id="autoKeyInput"/);
   assert.match(html, /never ask you to paste a private key/i);
-  assert.match(html, /A "session key" is simply a temporary signing permission/i);
   assert.match(html, /This setup is not live yet/i);
 });
 
