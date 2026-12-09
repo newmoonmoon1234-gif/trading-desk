@@ -6,7 +6,6 @@ import {
   clampTuning,
   computeCalldataHash,
   evaluateCandidate,
-  isValidOperatorPrivateKey,
   validateMonitorSnapshot,
   validateStrategySnapshot,
   validateOperatorReadiness,
@@ -1999,21 +1998,9 @@ export class ExecutorAgent extends Agent {
    */
   async storeAutoKey(key, actingAddress) {
     requireOperatorWallet(this.env, actingAddress);
-    // The legacy server-to-scanner private-key handoff is retired. The
-    // customer-facing replacement will be a bounded smart-account session.
+    // The legacy scanner-key handoff is retired. The future replacement
+    // is a customer-owned smart-account session permission.
     throw new Error("Legacy private-key automation is disabled. Session-key smart-wallet automation is not available yet.");
-    const candidate = String(key || "").trim();
-    if (!isValidOperatorPrivateKey(candidate)) {
-      throw new Error("Invalid operator private key: expected 0x followed by 64 hex characters");
-    }
-    this.setState({ ...this.state, autoKey: candidate, autoKeyClaimed: false, autoKeyRevoked: false });
-    await recordOpsEvent(this.env, "executor", "auto_key_stored", "Operator submitted an auto-mode key handoff; the key is held in Executor state until the scanner claims it once.", {});
-    await recordDiscussionSmart(this.env, "executor", "update",
-      "Event: operator submitted an auto-mode private key handoff. Key stored in Executor state, not yet claimed by the scanner. (Use only these facts; do not mention any key value.)",
-      [],
-      "Auto key received from the operator; waiting for the scanner to claim it once.",
-      null);
-    return { stored: true };
   }
 
   /**
@@ -2023,6 +2010,23 @@ export class ExecutorAgent extends Agent {
    * revocation flag so the scanner drops its local copy.
    */
   async claimAutoKey() {
+    // Never hand a legacy private key to the scanner in production.
+    if (this.env.AUTO_SESSION_KEYS_ENABLED !== "true") {
+      const hadKey = this.state.autoKey != null;
+      if (hadKey || this.state.autoKeyClaimed === true) {
+        this.setState({
+          ...this.state,
+          autoKey: null,
+          autoKeyClaimed: false,
+          autoKeyRevoked: true,
+          scannerKeyPresent: false,
+          autoEnabled: false,
+          mode: "manual",
+          autoApprovalWindow: null
+        });
+      }
+      return { key: null, revoked: hadKey || this.state.autoKeyRevoked === true };
+    }
     if (this.state.autoKey) {
       const key = this.state.autoKey;
       this.setState({ ...this.state, autoKey: null, autoKeyClaimed: true, autoKeyRevoked: false });

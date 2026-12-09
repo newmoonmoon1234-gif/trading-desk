@@ -171,6 +171,17 @@ test("auto-window deps load", () => {
 
 // --- Pure domain rules -----------------------------------------------------
 
+test("legacy scanner claim cannot retrieve a persisted key when session-key automation is disabled", needs, async () => {
+  const { env, executor } = await buildWorld();
+  delete env.AUTO_SESSION_KEYS_ENABLED;
+  executor.state.autoKey = "0x" + "11".repeat(32);
+  const result = await executor.claimAutoKey();
+  assert.deepEqual(result, { key: null, revoked: true });
+  assert.equal(executor.state.autoKey, null);
+  assert.equal(executor.state.mode, "manual");
+  assert.equal(executor.state.autoEnabled, false);
+});
+
 test("AUTO stays disabled unless the smart-wallet session permission gate is explicitly enabled", needs, async () => {
   const { env, executor } = await buildWorld();
   delete env.AUTO_SESSION_KEYS_ENABLED;
