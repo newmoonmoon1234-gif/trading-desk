@@ -459,7 +459,16 @@ function organizeWorkspace() {
     }
   }
   if (advancedMount) {
-    for (const component of [$("#managerControlPanel"), $("#mcpConnectorPanel")]) {
+    // Wallet connection, account history/deletion, and execution controls
+    // are account configuration: keep them together on the Settings tab.
+    // Moving existing nodes preserves their IDs, listeners, and live state.
+    for (const component of [
+      $("#walletPanel"),
+      $("#accountPanel"),
+      $("#modePanel"),
+      $("#managerControlPanel"),
+      $("#mcpConnectorPanel")
+    ]) {
       if (component && component.parentElement !== advancedMount) advancedMount.append(component);
     }
   }
@@ -3693,6 +3702,7 @@ document.addEventListener("click", (e) => {
 });
 $("#drawerClose").addEventListener("click", () => $("#candidateDrawer").classList.add("hidden"));
 $("#modeSwitchButton").addEventListener("click", () => {
+  setTab("settings");
   $("#modePanel").classList.toggle("hidden");
   $("#modePanelError").textContent = "";
 });
