@@ -143,6 +143,25 @@ test("manager chat uses the AI answer when the model returns the chat-completion
   assert.match(inferenceCalls[0].input.messages[0].content, /Never direct anyone to initiate liquidation/);
 });
 
+test("Manager remembers wallet-scoped strategy guidance and uses it in later turns", needs, async () => {
+  const { env, manager } = await buildWorld();
+  const calls = [];
+  env.AI = {
+    run: async (_model, input) => {
+      calls.push(input);
+      return { choices: [{ message: { content: "I will test that direction against the live evidence." } }] };
+    }
+  };
+  const session = await loginWallet(callApi, env, makeTestWallet());
+  const direction = "Going forward, concentrate on DEX arbitrage and test whether the strongest routes survive fees.";
+  await callApi(env, "POST", "/api/chat", { session, body: { message: direction } });
+  assert.equal(manager.state.operatorGuidance.length, 1);
+  assert.equal(manager.state.operatorGuidance[0].wallet, session.address.toLowerCase());
+  assert.equal(manager.state.operatorGuidance[0].text, direction);
+  await callApi(env, "POST", "/api/chat", { session, body: { message: "What should we investigate next?" } });
+  assert.ok(calls[1].messages[0].content.includes(direction), "future Manager reasoning should include the saved direction");
+});
+
 // --- AI failure diagnostics ---------------------------------------------
 // A failed reply names the cause (aiError) so the UI can say why:
 // no_ai_binding | timeout | empty_response | error.
