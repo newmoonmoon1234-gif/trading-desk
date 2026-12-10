@@ -153,7 +153,7 @@ test("Manager remembers wallet-scoped strategy guidance and uses it in later tur
     }
   };
   const session = await loginWallet(callApi, env, makeTestWallet());
-  const direction = "Going forward, concentrate on DEX arbitrage and test whether the strongest routes survive fees.";
+  const direction = "Going forward, concentrate on quote freshness analysis and test whether stale routes are being filtered.";
   await callApi(env, "POST", "/api/chat", { session, body: { message: direction } });
   assert.equal(manager.state.operatorGuidance.length, 1);
   assert.equal(manager.state.operatorGuidance[0].wallet, session.address.toLowerCase());
