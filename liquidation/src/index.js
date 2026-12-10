@@ -477,8 +477,7 @@ async function handleApi(request, env, ctx) {
       (method === "POST" && OPERATOR_POST_PATHS.has(url.pathname)) ||
       (method === "POST" && isStrategyPauseResumePath(url.pathname)) ||
       (method === "POST" && isTaskCancelPath(url.pathname)) ||
-      (method === "POST" && isPlanCancelPath(url.pathname)) ||
-      (method === "POST" && isCommunityDeletePath(url.pathname));
+      (method === "POST" && isPlanCancelPath(url.pathname));
     const isSessionRoute =
       (method === "GET" && SESSION_GET_PATHS.has(url.pathname)) ||
       (method === "POST" && SESSION_POST_PATHS.has(url.pathname)) ||
