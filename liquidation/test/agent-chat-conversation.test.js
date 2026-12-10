@@ -162,10 +162,9 @@ test("an Executor chat carries a conversation: the second message sees the first
   assert.equal(history.length, 4);
 });
 
-// The Manager's thread must be served through /api/status (it is the
-// default chat partner and the thread the console rehydrates after a
-// reload), alongside the workers' threads.
-test("/api/status serves the Manager's chat history as well as the workers'", needs, async () => {
+// Every public chat request, including legacy agent addressing, belongs
+// to the single Manager conversation.
+test("/api/status serves one Manager chat history for every chat message", needs, async () => {
   const { env } = await buildWorld();
   env.AI = { run: async () => "Manager answer." };
   const session = await loginAs(env, makeTestWallet());
@@ -175,10 +174,10 @@ test("/api/status serves the Manager's chat history as well as the workers'", ne
   const status = await callApi(env, "GET", "/api/status", { session });
   assert.equal(status.status, 200, status.text);
   assert.ok(Array.isArray(status.json.manager?.history), "manager.history should be an array in /api/status");
-  assert.equal(status.json.manager.history.length, 2, "manager history should hold the one exchange");
+  assert.equal(status.json.manager.history.length, 4, "both messages should remain in the Manager conversation");
   assert.equal(status.json.manager.history[0].content, "hello manager, what is the latest block?");
-  assert.ok(Array.isArray(status.json.monitor?.chatHistory), "monitor.chatHistory should be an array in /api/status");
-  assert.equal(status.json.monitor.chatHistory.length, 2, "monitor history should hold the one exchange");
+  assert.equal(status.json.manager.history[2].content, "@monitor what is the latest block?");
+  assert.ok(!status.json.monitor?.chatHistory?.length, "workers are not user-facing chat destinations");
 });
 
 // The console chat must never leave the input stuck disabled: the
