@@ -4685,7 +4685,7 @@ export class ManagerAgent extends Agent {
     // Keep durable strategic direction separately from the rolling chat
     // transcript. This is memory, not model fine-tuning: future Manager
     // turns and scheduled reasoning can consult the operator's guidance.
-    const guidanceSignal = /\\b(focus|concentrate|prioriti[sz]e|investigate|explore|pursue|avoid|stop\\s+(?:looking|pursuing|doing)|instead|my\\s+(?:idea|view|hypothesis)|i\\s+think\\s+we\\s+should|we\\s+should|test|remember|from\\s+now\\s+on|going\\s+forward|keep\\s+an\\s+eye|watch\\s+for)\\b/i.test(text);
+    const guidanceSignal = /\b(focus|concentrate|prioriti[sz]e|investigate|explore|pursue|avoid|stop\s+(?:looking|pursuing|doing)|instead|my\s+(?:idea|view|hypothesis)|i\s+think\s+we\s+should|we\s+should|test|remember|from\s+now\s+on|going\s+forward|keep\s+an\s+eye|watch\s+for)\b/i.test(text);
     if (guidanceSignal) {
       const currentGuidance = Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [];
       const normalizedGuidance = text.slice(0, 1200);
@@ -5038,7 +5038,7 @@ export class ManagerAgent extends Agent {
     const operatorGuidanceLine = (Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [])
       .slice(-20)
       .map((item) => `- [${item.at || "unknown"}] ${String(item.text || "").slice(0, 1200)}`)
-      .join("\\n") || "No durable operator guidance recorded yet.";
+      .join("\n") || "No durable operator guidance recorded yet.";
     const teamMemory = await readRecentThreadMemory(this.env, 10);
     const system = [
       "You are the Manager AI for a Base Aave V3 liquidation operations console.",
