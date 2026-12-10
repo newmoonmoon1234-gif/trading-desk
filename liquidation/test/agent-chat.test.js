@@ -192,6 +192,10 @@ test("Manager conversation history is private to each wallet", needs, async () =
   assert.doesNotMatch(JSON.stringify(statusA.json.manager.history), /wallet B/);
   assert.match(statusB.json.manager.history[0].content, /wallet B/);
   assert.doesNotMatch(JSON.stringify(statusB.json.manager.history), /wallet A/);
+  const roomA = await callApi(env, "GET", "/api/manager/messages", { session: walletA });
+  const roomB = await callApi(env, "GET", "/api/manager/messages", { session: walletB });
+  assert.doesNotMatch(JSON.stringify(roomA.json.messages), /wallet B/);
+  assert.doesNotMatch(JSON.stringify(roomB.json.messages), /wallet A/);
   assert.equal((await manager.getStatus()).chatHistoryByWallet, undefined, "shared status must not expose private transcripts");
 });
 
