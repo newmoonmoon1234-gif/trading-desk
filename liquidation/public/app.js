@@ -421,7 +421,19 @@ function syncTabVideos() {
 function setTab(id) {
   const tab = DESK_TABS.includes(id) ? id : "overview";
   activeTab = tab;
-  $$(".desk-tab").forEach((btn) => {
+
+  // Enforce a single home for account controls on every tab transition.
+  // This is deliberately repeated here (not only at boot) so later UI
+  // re-renders or navigation cannot leave them visible on other pages.
+  const advancedMount = $("#settingsAdvancedMount");
+  if (advancedMount) {
+    for (const component of [$("#walletPanel"), $("#accountPanel"), $("#modePanel"), $("#managerControlPanel"), $("#mcpConnectorPanel")]) {
+      if (component && component.parentElement !== advancedMount) advancedMount.append(component);
+    }
+  }
+  document.body.dataset.activeTab = tab;
+
+  $(".desk-tab").forEach((btn) => {
     const on = btn.dataset.tab === tab;
     btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
