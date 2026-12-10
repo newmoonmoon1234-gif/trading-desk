@@ -207,7 +207,7 @@ test("logged-out requests for desk data and actions are refused (401)", needs, a
     "/api/manager/messages", "/api/thread-memory", "/api/director",
     "/api/monitor/live-reads", "/api/monitor/tuning",
     "/api/operations/events", "/api/executor/auto-key-status",
-    "/api/executor/auto-window"
+    "/api/executor/auto-window", "/api/mcp/credentials"
   ]) {
     const res = await callApi(env, "GET", path);
     assert.equal(res.status, 401, path);
@@ -221,13 +221,14 @@ test("logged-out requests for desk data and actions are refused (401)", needs, a
     ["/api/executor/auto-window/cancel", {}],
     ["/api/executor/auto-key", { key: `0x${"a".repeat(64)}` }],
     ["/api/manager/tuning/reset", {}],
-    ["/api/discussion/message", { message: "hi" }],
     ["/api/chat", { message: "hi" }],
     ["/api/scanner/scan", {}]
   ]) {
     const res = await callApi(env, "POST", path, { body });
     assert.equal(res.status, 401, path);
   }
+  const retiredDiscussion = await callApi(env, "POST", "/api/discussion/message", { body: { message: "hi" } });
+  assert.equal(retiredDiscussion.status, 404);
   // A bearer token is not a login: the old token buys nothing.
   const bearer = await callApi(env, "GET", "/api/status", { token: "op-secret" });
   assert.equal(bearer.status, 401);
@@ -243,9 +244,17 @@ test("a non-operator wallet can log in, view, and use its own account but is ref
   assert.equal((await callApi(env, "GET", "/api/status", { session })).status, 200);
   assert.equal((await callApi(env, "GET", "/api/discussion", { session })).status, 200);
   assert.equal((await callApi(env, "GET", "/api/strategies/history", { session })).status, 200);
-  // Use: chat and discussion prompts work.
+  // Use: the Manager is the only user-facing chat destination.
   assert.equal((await callApi(env, "POST", "/api/chat", { session, body: { message: "what is the current status?" } })).status, 200);
-  assert.equal((await callApi(env, "POST", "/api/discussion/message", { session, body: { message: "Review coverage" } })).status, 200);
+  assert.equal((await callApi(env, "POST", "/api/discussion/message", { session, body: { message: "Review coverage" } })).status, 404);
+  // Each signed-in wallet can create and revoke its own read-only MCP token.
+  const mcpStatus = await callApi(env, "GET", "/api/mcp/credentials", { session });
+  assert.equal(mcpStatus.status, 200, mcpStatus.text);
+  const mcpCreated = await callApi(env, "POST", "/api/mcp/credentials", { session, body: { label: "My external model" } });
+  assert.equal(mcpCreated.status, 200, mcpCreated.text);
+  assert.match(mcpCreated.json.token, /^flmcp_/);
+  const mcpRevoked = await callApi(env, "POST", "/api/mcp/credentials/revoke", { session, body: {} });
+  assert.equal(mcpRevoked.status, 200, mcpRevoked.text);
   // Own account: readable, and another wallet's account is not.
   const mine = await callApi(env, "GET", `/api/account?address=${other.address}`, { session });
   assert.equal(mine.status, 200);
