@@ -301,20 +301,13 @@ test("a discussion turn that fails or returns ungrounded text is retried once", 
 
 // ---------------------------------------------------------------- UI wiring
 
-test("the UI ships the Community panel and the Help popup", () => {
-  assert.match(indexHtml, /id="communityPanel"/);
-  assert.match(indexHtml, /id="communityMessages"/);
-  assert.match(indexHtml, /id="communityForm"/);
-  assert.match(indexHtml, /id="helpPopup"/);
-  assert.match(indexHtml, /id="helpPopupPanel"/);
-  assert.match(indexHtml, /id="helpForm"/);
-  assert.match(indexHtml, /id="helpInput"/);
-  assert.match(stylesCss, /\.help-popup \{/);
-  assert.match(stylesCss, /\.community-message/);
-  assert.match(appJs, /loadCommunity\(\)/);
-  assert.match(appJs, /\/api\/community\/messages/);
-  assert.match(appJs, /\/api\/community\/message/);
-  assert.match(appJs, /sendHelp\(message\)/);
-  assert.match(appJs, /\/api\/help/);
-  assert.match(appJs, /initHelpPopup\(\)/);
-});
+test("the UI exposes only the Manager popup and has no community/help/preset chat", () => {
+  assert.match(indexHtml, /id="chatPopup"/);
+  assert.match(indexHtml, /id="chatPopupPanel"/);
+  assert.match(indexHtml, /id="chatForm"/);
+  assert.match(indexHtml, /id="chatInput"/);
+  assert.doesNotMatch(indexHtml, /id="communityPanel"|id="communityMessages"|id="communityForm"/);
+  assert.doesNotMatch(indexHtml, /id="helpPopup"|id="helpForm"|id="helpInput"/);
+  assert.doesNotMatch(indexHtml, /data-prompt|quick-prompts/);
+  assert.doesNotMatch(appJs, /loadCommunity\(|sendHelp\(message\)|initHelpPopup\(/);
+});;
