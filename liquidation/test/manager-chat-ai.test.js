@@ -136,10 +136,10 @@ test("manager chat uses the AI answer when the model returns the chat-completion
   assert.equal(res.json.aiAnswered, true);
   assert.equal(res.json.aiError, null);
   assert.equal(inferenceCalls.length, 1);
-  assert.equal(inferenceCalls[0].model, "@cf/zai-org/glm-4.7-flash");
-  assert.equal(inferenceCalls[0].input.chat_template_kwargs?.enable_thinking, false);
-  assert.ok(inferenceCalls[0].input.max_tokens <= 768, "conversational completion budget is bounded");
-  assert.match(inferenceCalls[0].input.messages[0].content, /A worker discussion request is not a scan/);
+  assert.equal(inferenceCalls[0].model, "@cf/openai/gpt-oss-120b");
+  assert.equal(inferenceCalls[0].input.chat_template_kwargs, undefined, "do not send GLM-only template options to GPT-OSS");
+  assert.ok(inferenceCalls[0].input.max_tokens <= 1400, "Manager has a larger bounded reasoning budget");
+  assert.match(inferenceCalls[0].input.messages[0].content, /operator proposes a direction, take it seriously/);
   assert.match(inferenceCalls[0].input.messages[0].content, /Never direct anyone to initiate liquidation/);
 });
 
