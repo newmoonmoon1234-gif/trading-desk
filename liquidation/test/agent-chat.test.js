@@ -180,8 +180,8 @@ test("Manager conversation history is private to each wallet", needs, async () =
     const user = input.messages.filter((item) => item.role === "user").at(-1)?.content || "";
     return `Reply to ${user}.`;
   } };
-  const walletA = await loginAs(env, makeTestWallet());
-  const walletB = await loginAs(env, makeTestWallet());
+  const walletA = await loginWallet(callApi, env, makeTestWallet());
+  const walletB = await loginWallet(callApi, env, makeTestWallet());
   await callApi(env, "POST", "/api/chat", { session: walletA, body: { message: "private message from wallet A" } });
   await callApi(env, "POST", "/api/chat", { session: walletB, body: { message: "private message from wallet B" } });
   const statusA = await callApi(env, "GET", "/api/status", { session: walletA });
