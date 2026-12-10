@@ -467,7 +467,7 @@ export async function runCycleDiscussion(env, snapshot) {
 const CHAT_AI_TIMEOUT_MS = 25000;
 const CHAT_AI_RETRY_TIMEOUT_MS = 12000;
 const CHAT_AI_MAX_TOKENS = 1400;
-const CHAT_HISTORY_MAX = 24;
+const CHAT_HISTORY_MAX = 10;
 // Honest notice when the model does not answer. It names no numbers
 // and pretends to be no agent's thought — it is a system note.
 const AI_UNAVAILABLE_NOTICE = "I couldn't reach the AI model just now, so no answer was generated — the model was too slow or unavailable.";
@@ -1194,8 +1194,8 @@ export class MonitorAgent extends Agent {
     // and never recorded as a Monitor message — only the user's
     // question stays in history until a real answer lands.
     const nextHistory = aiAnswered
-      ? [...history, { role: "user", content: text }, { role: "assistant", content: String(answer).slice(0, 5000) }].slice(-CHAT_HISTORY_MAX)
-      : [...history, { role: "user", content: text }].slice(-CHAT_HISTORY_MAX);
+      ? [...history, { role: "user", content: text.slice(0, 1200) }, { role: "assistant", content: String(answer).slice(0, 1200) }].slice(-CHAT_HISTORY_MAX)
+      : [...history, { role: "user", content: text.slice(0, 1200) }].slice(-CHAT_HISTORY_MAX);
     this.setState({ ...this.state, chatHistory: nextHistory });
     if (aiAnswered) {
       await recordOpsEvent(this.env, "monitor", "message", String(answer).slice(0, 1500), { monitorStatus: status });
@@ -5131,7 +5131,7 @@ export class ManagerAgent extends Agent {
     const nextChatHistoryByWallet = { ...chatHistoryByWallet };
     delete nextChatHistoryByWallet[walletKey];
     nextChatHistoryByWallet[walletKey] = nextHistory;
-    const boundedChatHistoryByWallet = Object.fromEntries(Object.entries(nextChatHistoryByWallet).slice(-50));
+    const boundedChatHistoryByWallet = Object.fromEntries(Object.entries(nextChatHistoryByWallet).slice(-6));
     this.setState({
       ...this.state,
       agent: "manager",
