@@ -3330,6 +3330,17 @@ export class ManagerAgent extends Agent {
     researchAgenda: []
   };
 
+  async deleteWalletData(walletAddress) {
+    const wallet = normalizeWallet(walletAddress);
+    if (!wallet) return { deleted: false };
+    const chatHistoryByWallet = { ...(this.state.chatHistoryByWallet || {}) };
+    delete chatHistoryByWallet[wallet];
+    const operatorGuidance = (Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [])
+      .filter((item) => normalizeWallet(item?.wallet) !== wallet);
+    this.setState({ ...this.state, chatHistoryByWallet, operatorGuidance });
+    return { deleted: true };
+  }
+
   async getStatus(opts = {}) {
     const wallet = normalizeWallet(opts?.wallet);
     const chatHistoryByWallet = this.state.chatHistoryByWallet || {};
