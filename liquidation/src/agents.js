@@ -3289,6 +3289,9 @@ export class ManagerAgent extends Agent {
     agent: "manager",
     status: "ready",
     history: [],
+    // Per-wallet private Manager conversations; never share one user's
+    // transcript with another wallet or an external MCP client.
+    chatHistoryByWallet: {},
     // Durable operator guidance: strategic priorities and corrections
     // are retained separately from the short conversational transcript.
     operatorGuidance: [],
@@ -3327,8 +3330,14 @@ export class ManagerAgent extends Agent {
     researchAgenda: []
   };
 
-  async getStatus() {
-    return this.state;
+  async getStatus(opts = {}) {
+    const wallet = normalizeWallet(opts?.wallet);
+    const chatHistoryByWallet = this.state.chatHistoryByWallet || {};
+    const { chatHistoryByWallet: _privateChatHistory, operatorGuidance: _privateOperatorGuidance, ...publicState } = this.state;
+    return {
+      ...publicState,
+      history: wallet ? (chatHistoryByWallet[wallet] || []) : []
+    };
   }
 
   /** Current runtime tuning (clamped to the allow-listed bounds). The scanner reads this via the scan-request claim / GET /api/monitor/tuning. */
@@ -5031,7 +5040,9 @@ export class ManagerAgent extends Agent {
     await recordManagerMessage(this.env, "executor", "report", executorReport, chatTaskId);
 
     await recordOpsEvent(this.env, "user", "message", text, { destination: "manager" });
-    const history = Array.isArray(this.state.history) ? this.state.history.slice(-CHAT_HISTORY_MAX) : [];
+    const walletKey = wallet || "anonymous";
+    const chatHistoryByWallet = this.state.chatHistoryByWallet || {};
+    const history = Array.isArray(chatHistoryByWallet[walletKey]) ? chatHistoryByWallet[walletKey].slice(-CHAT_HISTORY_MAX) : [];
     // Director priority in context (Phase 3): the stored deterministic
     // decision from the scheduled Director run — read, never computed
     // here, so a chat never triggers a new decision cycle. The
@@ -5098,7 +5109,17 @@ export class ManagerAgent extends Agent {
       : [...history, { role: "user", content: text }].slice(-CHAT_HISTORY_MAX);
     // Spread current state: a chat must never wipe the control-plane
     // state (tuning, tuning history, healing flags) the Manager holds.
-    this.setState({ ...this.state, agent: "manager", status: "ready", history: nextHistory });
+    const nextChatHistoryByWallet = { ...chatHistoryByWallet };
+    delete nextChatHistoryByWallet[walletKey];
+    nextChatHistoryByWallet[walletKey] = nextHistory;
+    const boundedChatHistoryByWallet = Object.fromEntries(Object.entries(nextChatHistoryByWallet).slice(-50));
+    this.setState({
+      ...this.state,
+      agent: "manager",
+      status: "ready",
+      history: [],
+      chatHistoryByWallet: boundedChatHistoryByWallet
+    });
     if (aiAnswered) {
       await recordOpsEvent(this.env, "manager", "message", String(answer).slice(0, 1500), { monitorStatus: monitorStatus.status, executorStatus: executorStatus.status });
       await recordManagerMessage(this.env, "manager", "message", String(answer).slice(0, 1800), chatTaskId);
