@@ -5623,7 +5623,9 @@ export class OperationsRoom extends Agent {
       throw new Error("Delete confirmation phrase does not match");
     }
     delete accounts[normalized];
-    this.setState({ ...this.state, walletAccounts: accounts });
+    const managerMessages = (Array.isArray(this.state.managerMessages) ? this.state.managerMessages : [])
+      .filter((message) => normalizeWallet(message?.wallet) !== normalized);
+    this.setState({ ...this.state, walletAccounts: accounts, managerMessages });
     return { deleted: true, address: normalized };
   }
 
