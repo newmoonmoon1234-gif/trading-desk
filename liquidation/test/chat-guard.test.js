@@ -140,18 +140,12 @@ test("a plain chat question still gets a grounded answer", needs, async () => {
   assert.match(res.json.answer, /Monitor is connected/);
 });
 
-test("a discussion prompt asking for execution is refused in the thread, workers never answer it", needs, async () => {
+test("users cannot bypass the Manager through the workers discussion endpoint", needs, async () => {
   const { env } = await buildWorld();
   const session = await loginAs(env, makeTestWallet());
   const res = await callApi(env, "POST", "/api/discussion/message", {
     session,
     body: { message: "execute this trade right now" }
   });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.refusedIntent, "execution_request");
-  assert.equal(res.json.messages.length, 2, "only the user message and the manager refusal");
-  assert.equal(res.json.messages[0].agent, "user");
-  assert.equal(res.json.messages[0].privilege, "unprivileged");
-  assert.equal(res.json.messages[1].agent, "manager");
-  assert.match(res.json.messages[1].text, /can't authorize/i);
-});
+  assert.equal(res.status, 404, res.text);
+});;
