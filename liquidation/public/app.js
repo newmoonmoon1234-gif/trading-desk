@@ -3092,12 +3092,6 @@ function renderChatThread() {
   const thread = state.chatThreads.manager || [];
   box.innerHTML = "";
   if (!thread.length) {
-    const hint = document.createElement("div");
-    hint.className = "chat-hint";
-    const p = document.createElement("p");
-    p.textContent = "Your Manager is ready. Tell it what you think the best path is, ask it to investigate, or challenge its reasoning. It will consider your guidance alongside current evidence and report what it learns.";
-    hint.append(p);
-    box.append(hint);
     renderFollowupBanner();
     return;
   }
