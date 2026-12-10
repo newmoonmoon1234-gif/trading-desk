@@ -4689,11 +4689,11 @@ export class ManagerAgent extends Agent {
     if (guidanceSignal) {
       const currentGuidance = Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [];
       const normalizedGuidance = text.slice(0, 1200);
-      const duplicate = currentGuidance.some((item) => String(item?.text || "").toLowerCase() === normalizedGuidance.toLowerCase());
+      const duplicate = currentGuidance.some((item) => normalizeWallet(item?.wallet) === wallet && String(item?.text || "").toLowerCase() === normalizedGuidance.toLowerCase());
       if (!duplicate) {
         this.setState({
           ...this.state,
-          operatorGuidance: [...currentGuidance, { at: isoNow(), text: normalizedGuidance }].slice(-30)
+          operatorGuidance: [...currentGuidance, { at: isoNow(), wallet, text: normalizedGuidance }].slice(-100)
         });
       }
     }
@@ -5036,6 +5036,7 @@ export class ManagerAgent extends Agent {
       : "DIRECTOR_DECISION=No Director decision stored yet for the current cycle.";
     const agendaLine = formatAgendaForContext(await this.getResearchAgenda().catch(() => []));
     const operatorGuidanceLine = (Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [])
+      .filter((item) => normalizeWallet(item?.wallet) === wallet)
       .slice(-20)
       .map((item) => `- [${item.at || "unknown"}] ${String(item.text || "").slice(0, 1200)}`)
       .join("\n") || "No durable operator guidance recorded yet.";
