@@ -24,7 +24,7 @@ jobs:
       - name: Deploy Worker and static dashboard
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy
+        run: npx wrangler deploy --config ./wrangler.jsonc
       - name: Delete retired scanner Container application
         shell: bash
         env:
