@@ -3337,7 +3337,9 @@ export class ManagerAgent extends Agent {
     delete chatHistoryByWallet[wallet];
     const operatorGuidance = (Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [])
       .filter((item) => normalizeWallet(item?.wallet) !== wallet);
-    this.setState({ ...this.state, chatHistoryByWallet, operatorGuidance });
+    const researchAgenda = (Array.isArray(this.state.researchAgenda) ? this.state.researchAgenda : [])
+      .filter((item) => normalizeWallet(item?.sourceWallet) !== wallet);
+    this.setState({ ...this.state, chatHistoryByWallet, operatorGuidance, researchAgenda });
     return { deleted: true };
   }
 
@@ -4831,12 +4833,17 @@ export class ManagerAgent extends Agent {
     // names a clear investigation (arbitrage, Morpho, liquidations,
     // strategy focus). Best-effort; never blocks chat.
     try {
-      const guidance = agendaCandidateFromGuidance(text, "user");
-      if (guidance && (
-        /\b(arbitrage|arb|morpho|lending|liquidat|strateg|investigat|focus on|look into|dig into|figure out|why|failur)/i.test(text)
-      )) {
-        guidance.status = "open";
-        await this.upsertResearchAgendaItem(guidance);
+      // Only the configured operator can set shared ship-wide priorities.
+      // Other wallets keep private guidance in their own Manager memory.
+      if (wallet && wallet === normalizeWallet(this.env?.OPERATOR_ADDRESS)) {
+        const guidance = agendaCandidateFromGuidance(text, "user");
+        if (guidance && (
+          /\b(arbitrage|arb|morpho|lending|liquidat|strateg|investigat|focus on|look into|dig into|figure out|why|failur)/i.test(text)
+        )) {
+          guidance.status = "open";
+          guidance.sourceWallet = wallet;
+          await this.upsertResearchAgendaItem(guidance);
+        }
       }
     } catch { /* agenda is advisory */ }
 
