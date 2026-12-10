@@ -71,7 +71,7 @@ const state = {
   // array of { role: "user" | "assistant", content, agent }. The
   // selector picks the visible thread; every reply is labelled with
   // the agent that answered it.
-  chatAgent: "team",
+  chatAgent: "manager",
   chatThreads: { manager: [], monitor: [], executor: [] },
   inFlight: new Set(),
   opsEvents: [],
@@ -669,71 +669,6 @@ async function loadDiscussion() {
   const incoming = Array.isArray(data.messages) ? data.messages : [];
   state.discussionMessages = mergeDiscussionMessages(state.discussionMessages, incoming);
   renderDiscussionPanel();
-  if (state.chatAgent === "team") renderChatThread();
-}
-
-// ---------------------------------------------------------------- community chat (GET /api/community/messages)
-// The public thread: every logged-in wallet can post, the Manager
-// reads it and answers in it. Renders on the same 5 s poll tick as
-// the discussion thread. A user's message shows only their
-// shortened address; the Manager's rows are labelled Manager.
-function communitySenderLabel(message) {
-  if (message.agent === "manager") return "Manager";
-  const addr = String(message.wallet || "");
-  return addr ? shortAddress(addr) : "User";
-}
-function renderCommunityPanel() {
-  const box = $("#communityMessages");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!state.communityMessages.length) {
-    const empty = document.createElement("div");
-    empty.className = "disc-empty";
-    const p = document.createElement("p");
-    p.textContent = state.communityAvailable === false
-      ? "Thread endpoint not available yet — the backend is still being deployed."
-      : "No community messages yet — be the first to share an idea or ask a question.";
-    empty.append(p);
-    box.append(empty);
-  } else {
-    for (const message of state.communityMessages) {
-      const row = document.createElement("div");
-      row.className = `community-message${message.agent === "manager" ? " community-manager" : ""}`;
-      const sender = document.createElement("span");
-      sender.className = "community-sender";
-      sender.textContent = communitySenderLabel(message);
-      const paragraph = document.createElement("p");
-      paragraph.textContent = String(message.text || "");
-      row.append(sender, paragraph);
-      box.append(row);
-    }
-  }
-  $("#communityCount").textContent = `${state.communityMessages.length} MESSAGE${state.communityMessages.length === 1 ? "" : "S"}`;
-  const status = $("#communityStatus");
-  if (status) {
-    status.textContent = state.communityAvailable === false
-      ? "Thread endpoint not available yet — the backend is still being deployed."
-      : state.communityMessages.length
-        ? `Live thread · ${state.communityMessages.length} message${state.communityMessages.length === 1 ? "" : "s"} · polls every ${(Number(state.settings.pollMs) || 5000) / 1000} s`
-        : "No messages yet — the thread fills as users and the Manager post.";
-  }
-  box.scrollTop = box.scrollHeight;
-}
-async function loadCommunity() {
-  let data;
-  try {
-    data = await api("/api/community/messages");
-  } catch {
-    // A 401 already drops the user back to the login screen (api()).
-    // Any other failure leaves the last rendered thread in place.
-    if (state.communityAvailable !== false) {
-      state.communityAvailable = false;
-        }
-    return;
-  }
-  state.communityAvailable = true;
-  state.communityMessages = Array.isArray(data.messages) ? data.messages : [];
-  renderCommunityPanel();
 }
 
 // ---------------------------------------------------------------- live chain strip (GET /api/monitor/live-reads)
@@ -3410,14 +3345,6 @@ $("#chatForm").addEventListener("submit", (event) => {
   sendChat(message);
 });
 document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => sendChat(button.dataset.prompt)));
-// Workers' discussion quick prompts: fill the compose box and send.
-document.querySelectorAll("[data-discussion-prompt]").forEach((button) => button.addEventListener("click", () => {
-  const input = $("#discussionInput");
-  if (!input) return;
-  input.value = button.dataset.discussionPrompt;
-  input.focus();
-  $("#discussionForm")?.requestSubmit();
-}));
 $("#walletConnect").addEventListener("click", connectWallet);
 $("#loginConnectButton").addEventListener("click", (e) => withBusy("login-connect", e.currentTarget, connectWallet));
 $("#loginSignInButton").addEventListener("click", (e) => withBusy("login-signin", e.currentTarget, signIn));
@@ -3588,60 +3515,6 @@ $("#discLatest").addEventListener("click", () => {
   if (box) box.scrollTop = box.scrollHeight;
 });
 
-$("#discussionForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (state.discussionPromptBusy) return;
-
-  const input = $("#discussionInput");
-  const status = $("#discussionPromptStatus");
-  const button = event.currentTarget.querySelector("button");
-  const message = String(input.value || "").trim();
-  if (!message) return;
-
-  state.discussionPromptBusy = true;
-  input.disabled = true;
-  button.disabled = true;
-  if (status) status.textContent = "Monitor is reviewing the current snapshot…";
-
-  try {
-    const response = await api("/api/discussion/message", {
-      method: "POST",
-      body: JSON.stringify({ message })
-    });
-
-    const incoming = Array.isArray(response.messages) ? response.messages : [];
-    state.discussionMessages = mergeDiscussionMessages(
-      state.discussionMessages,
-      incoming
-    );
-    state.discussionAvailable = true;
-    renderDiscussionPanel();
-    input.value = "";
-
-    if (status) {
-      if (response.started) {
-        // The exchange runs in the background: the workers' replies
-        // land in the thread on the next poll.
-        status.textContent = "Discussion started — Monitor and Executor will reply in the thread as they finish.";
-      } else {
-        // Count only worker replies, never the user's own message:
-        // claiming "completed" when nobody answered hid the silence.
-        const workerReplies = incoming.filter((m) => m.agent === "monitor" || m.agent === "executor").length;
-        status.textContent = workerReplies > 0
-          ? "Monitor and Executor completed their bounded discussion. No execution action was taken."
-          : "The workers did not answer — the model was too slow or unavailable. Try again in a moment.";
-      }
-    }
-  } catch (error) {
-    if (status) status.textContent = `Prompt failed: ${error.message}`;
-  } finally {
-    state.discussionPromptBusy = false;
-    input.disabled = false;
-    button.disabled = false;
-    input.focus();
-  }
-});
-
 // ---------------------------------------------------------------- journey step navigation
 document.querySelectorAll("#journeySteps .journey-step").forEach((step) => {
   step.addEventListener("click", () => {
@@ -3664,7 +3537,6 @@ document.querySelectorAll("#journeySteps .journey-step").forEach((step) => {
   renderAccount();
   renderMode();
   renderDiscussionPanel();
-  renderCommunityPanel();
   renderScanState();
   showLoginScreen();
 })();
