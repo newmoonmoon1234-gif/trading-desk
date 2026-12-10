@@ -174,7 +174,6 @@ const SESSION_GET_PATHS = new Set([
 // its own read-only MCP credential, refresh the monitor, verify a receipt,
 // and hit the AUTO kill switch (safe direction only).
 const SESSION_POST_PATHS = new Set([
-  "/api/discussion/message",
   "/api/monitor/refresh",
   "/api/chat",
   "/api/mcp/credentials",
@@ -670,22 +669,6 @@ async function handleApi(request, env, ctx) {
     if (method === "GET" && url.pathname === "/api/discussion") {
       const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
       return json(await room.listDiscussion());
-    }
-
-    // Prompt into the workers' room. The browser cannot choose an
-    // agent identity or invoke worker methods; it can only post text
-    // as "user". Any logged-in wallet may prompt (session gate above).
-    // The user's message (or the guard refusal) returns immediately;
-    // the Monitor -> Executor exchange runs in the background, so the
-    // client never waits ~50s for two slow model calls — the replies
-    // land in the thread on the next poll.
-    if (method === "POST" && url.pathname === "/api/discussion/message") {
-      const body = await readJson(request, 4096);
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      const begun = await manager.beginWorkersDiscussion(body.message);
-      if (begun.refusedIntent) return json(begun);
-      await runInBackground(ctx, manager.runWorkersDiscussionAndReport(body.message, { wallet: session.address }), "workers discussion failed");
-      return json({ ...begun, started: true });
     }
 
     // Separate Manager-room transcript: operator/Manager messages plus
