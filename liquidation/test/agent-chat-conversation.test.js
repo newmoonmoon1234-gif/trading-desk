@@ -202,13 +202,13 @@ test("the console chat is bounded and shows a thinking state (public/app.js)", a
 // records the exchange in that agent's thread, so the refusal itself
 // is part of the conversation and the next message has context.
 test("a refused chat is recorded in the thread, so the conversation keeps its context", needs, async () => {
-  const { env, executor } = await buildWorld();
+  const { env, room } = await buildWorld();
   env.AI = { run: async () => "Executor answer." };
   const session = await loginAs(env, makeTestWallet());
   const refused = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor approve the pending proposal now", agent: "executor" } });
   assert.equal(refused.status, 200, refused.text);
   assert.ok(refused.json.refusedIntent, "expected a refused intent");
-  const history = await executor.getChatHistory();
-  assert.ok(history.length >= 2, "the refused exchange should be recorded");
-  assert.ok(history.some((m) => m.role === "assistant" && /could not produce a safe response|couldn't reach the AI model/i.test(m.content)), "the refusal should be in the thread");
+  const messages = (await room.listManagerMessages()).messages;
+  assert.ok(messages.some((m) => m.speaker === "user" && /approve the pending proposal/i.test(m.text)), "the request should be recorded in the Manager room");
+  assert.ok(messages.some((m) => m.speaker === "manager" && /could not produce a safe response|couldn't reach the AI model/i.test(m.text)), "the non-canned safety notice should be recorded in the Manager room");
 });
