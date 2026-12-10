@@ -4797,7 +4797,7 @@ export class ManagerAgent extends Agent {
         workersDiscussionTaskId = null;
       }
       await recordManagerMessage(this.env, "manager", "task", `Manager asked the workers to discuss: ${text.slice(0, 300)}.`, workersDiscussionTaskId || chatTaskId, wallet);
-      await recordOpsEvent(this.env, "manager", "task_assigned", "Manager directed the workers to discuss a topic.", { task: "workers.discuss", topic: text.slice(0, 300), taskRecordId: workersDiscussionTaskId });
+      await recordOpsEvent(this.env, "manager", "task_assigned", "Manager directed the workers to discuss a topic.", { task: "workers.discuss", taskRecordId: workersDiscussionTaskId });
     }
     // Plans (G2): a multi-step request becomes a plan — ordered
     // steps that chain (each waits on the one before it) instead of
