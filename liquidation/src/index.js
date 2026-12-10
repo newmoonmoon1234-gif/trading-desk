@@ -686,9 +686,13 @@ async function handleApi(request, env, ctx) {
       const { messages } = await room.listManagerMessages();
       const wallet = normalizeWalletAddress(session?.address);
       return json({
-        messages: (Array.isArray(messages) ? messages : []).filter(
-          (m) => !m?.wallet || normalizeWalletAddress(m.wallet) === wallet
-        )
+        messages: (Array.isArray(messages) ? messages : []).filter((m) => {
+          if (m?.wallet) return normalizeWalletAddress(m.wallet) === wallet;
+          // Hide legacy unscoped user/Manager chat messages written before
+          // wallet-private transcripts existed. Keep global worker reports
+          // and task/audit records visible to the whole desk.
+          return !(m?.kind === "message" && ["user", "manager"].includes(m?.speaker));
+        })
       });
     }
 
