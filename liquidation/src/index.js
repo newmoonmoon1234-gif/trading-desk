@@ -170,18 +170,15 @@ const SESSION_GET_PATHS = new Set([
   "/api/executor/auto-window"
 ]);
 
-// Desk writes any logged-in wallet may do: prompt the workers, refresh
-// the monitor, chat with the Manager, ask the Manager for help, post in
-// the community thread, verify a receipt, hit the AUTO kill switch (safe
-// direction only — it can only turn automation off).
+// Desk writes any logged-in wallet may do: chat with the Manager, manage
+// its own read-only MCP credential, refresh the monitor, verify a receipt,
+// and hit the AUTO kill switch (safe direction only).
 const SESSION_POST_PATHS = new Set([
   "/api/discussion/message",
   "/api/monitor/refresh",
   "/api/chat",
   "/api/mcp/credentials",
   "/api/mcp/credentials/revoke",
-  "/api/help",
-  "/api/community/message",
   "/api/executor/verify",
   "/api/executor/auto/disable"
 ]);
@@ -200,8 +197,7 @@ const OPERATOR_POST_PATHS = new Set([
   "/api/executor/auto-window",
   "/api/executor/auto-window/cancel",
   "/api/manager/tasks",
-  "/api/manager/tuning/reset",
-
+  "/api/manager/tuning/reset"
 ]);
 
 // Dynamic operator-action paths (per-strategy pause/resume, task
@@ -225,12 +221,6 @@ function isPlanCancelPath(pathname) {
     && pathname.split("/").length === 6;
 }
 
-function isCommunityDeletePath(pathname) {
-  // Strict shape: /api/community/messages/<id>/delete (6 segments).
-  return pathname.startsWith("/api/community/messages/")
-    && pathname.endsWith("/delete")
-    && pathname.split("/").length === 6;
-}
 
 // Login routes: exempt from the session gate (they ARE the login).
 function isLoginRoute(method, pathname) {
