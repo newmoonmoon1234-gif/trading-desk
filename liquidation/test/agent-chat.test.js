@@ -1,21 +1,13 @@
-// Per-agent chat tests (POST /api/chat): the user can address the
-// Manager, the Monitor, or the Executor — by the `agent` field or by
-// an @mention at the start of the message — and the addressed agent
-// answers from its own state, labelled with its own name. The guard
-// still applies to every agent: an execution / control / secret
-// request is refused verbatim, nothing is executed or changed. A
-// chat always answers, even when the AI is unavailable (the
-// deterministic grounded fallback), and the workers' histories are
-// served through /api/status.
+// Manager-only chat contract: every user message reaches the Manager.
+// Monitor and Executor remain specialist workers, never user-facing chat
+// destinations. Legacy @mentions and agent fields are ignored as routing
+// hints; the Manager may delegate read-only analysis itself.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./stub-agents-hooks.mjs", import.meta.url);
 import { loginWallet, makeOperatorWallet, makeTestWallet, sessionHeaders } from "./test-wallet.mjs";
-async function loginAs(env, wallet, opts) {
-  return loginWallet(callApi, env, wallet, opts);
-}
 
 let worker = null;
 let Agents = null;
@@ -78,98 +70,31 @@ test("agent-chat deps load", () => {
   assert.equal(typeof worker.fetch, "function");
 });
 
-test("a chat addressed to @monitor is answered by the Monitor from its own state", needs, async () => {
-  const { env, monitor } = await buildWorld();
-  env.AI = {
-    run: async () => "Monitor here: latest block 12345, 2 candidates stored, live reads ok."
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor what is the latest block?" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "monitor");
-  assert.match(res.json.answer, /Monitor here/);
-  assert.equal(res.json.monitorStatus, "not_configured");
-  // The exchange is recorded in the Monitor's own history, not the
-  // Manager's.
-  const history = await monitor.getChatHistory();
-  assert.equal(history.length, 2);
-  assert.equal(history[0].role, "user");
-  assert.equal(history[0].content, "what is the latest block?");
-  assert.equal(history[1].role, "assistant");
-  assert.match(history[1].content, /Monitor here/);
+test("all user chat messages reach the Manager regardless of legacy addressing", needs, async () => {
+  const { env, manager, monitor, executor } = await buildWorld();
+  let calls = 0;
+  env.AI = { run: async () => ({ choices: [{ message: { content: `Manager response ${++calls}.` } }] }) };
+  const session = await loginWallet(callApi, env, makeTestWallet());
+  const messages = [
+    { message: "@monitor what is the latest block?" },
+    { message: "@executor do you have a pending proposal?" },
+    { message: "what is your status?", agent: "monitor" },
+    { message: "@executor what is your status?", agent: "monitor" },
+    { message: "hello all agents", agent: "team" }
+  ];
+  for (const body of messages) {
+    const res = await callApi(env, "POST", "/api/chat", { session, body });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.agent, "manager");
+    assert.equal(res.json.aiAnswered, true);
+  }
+  assert.equal(calls, messages.length);
+  assert.equal(manager.state.history.length, messages.length * 2);
+  assert.equal(await monitor.getChatHistory().then((items) => items.length), 0);
+  assert.equal(await executor.getChatHistory().then((items) => items.length), 0);
 });
 
-test("a chat addressed to @executor is answered by the Executor from its own state", needs, async () => {
-  const { env, executor } = await buildWorld();
-  env.AI = {
-    run: async () => "Executor here: mode manual, no pending proposal, 0 proposals recorded."
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor do you have a pending proposal?" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "executor");
-  assert.match(res.json.answer, /Executor here/);
-  const history = await executor.getChatHistory();
-  assert.equal(history.length, 2);
-  assert.equal(history[1].role, "assistant");
-  assert.match(history[1].content, /Executor here/);
-});
-
-test("an agent field routes the chat without an @mention", needs, async () => {
-  const { env } = await buildWorld();
-  env.AI = { run: async () => "Monitor here: all quiet." };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "what is your status?", agent: "monitor" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "monitor");
-});
-
-test("an @mention wins over the agent field", needs, async () => {
-  const { env } = await buildWorld();
-  env.AI = { run: async () => "Executor here: all quiet." };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor what is your status?", agent: "monitor" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "executor");
-});
-
-test("no addressee still goes to the Manager", needs, async () => {
-  const { env } = await buildWorld();
-  env.AI = { run: async () => "Manager here: all three agents are ready." };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "what is the current status?" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "manager");
-  assert.match(res.json.answer, /Manager here/);
-});
-
-test("team chat puts the user and all three agents in one shared roundtable", needs, async () => {
-  const { env, room, manager } = await buildWorld();
-  env.AI = {
-    run: async () => "I reviewed the available evidence. We should challenge the assumptions and verify net outcomes before prioritizing."
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", {
-    session,
-    body: { message: "hello all agents", agent: "team" }
-  });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "team");
-  assert.equal(res.json.teamRoundtable, true);
-  assert.equal(res.json.teamDiscussionStarted, true);
-  const { messages } = await room.listDiscussion();
-  assert.deepEqual(
-    messages.map((message) => message.agent),
-    ["user", "manager", "monitor", "executor", "monitor", "manager"]
-  );
-  assert.ok(messages.every((message) => typeof message.text === "string" && message.text.length > 0));
-  const task = (await room.listTasks()).tasks.find((item) => item.type === "workers.discuss");
-  assert.ok(task, "team roundtable should have a persisted task record");
-  assert.equal(task.status, "completed");
-  assert.ok(manager.state.history.length >= 2, "Manager keeps its private conversational history as well");
-});
-
-test("team chat assigns explicit arbitrage research to the Monitor", needs, async () => {
+test("Manager can delegate a user's strategy direction to read-only analysis", needs, async () => {
   const { env, room, monitor } = await buildWorld();
   monitor.state = {
     ...monitor.state,
@@ -184,27 +109,19 @@ test("team chat assigns explicit arbitrage research to the Monitor", needs, asyn
       updatedAt: new Date().toISOString()
     }]
   };
-  env.AI = {
-    run: async () => "I reviewed the available evidence. We should verify the quote freshness and net outcome before prioritizing."
-  };
-  const session = await loginAs(env, makeTestWallet());
+  env.AI = { run: async () => "I will test the arbitrage hypothesis against the latest evidence." };
+  const session = await loginWallet(callApi, env, makeTestWallet());
   const res = await callApi(env, "POST", "/api/chat", {
     session,
-    body: { message: "@all analyze arbitrage opportunities", agent: "manager" }
+    body: { message: "analyze arbitrage opportunities and report what the scanner sees" }
   });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "team");
+  assert.equal(res.json.agent, "manager");
   const { tasks } = await room.listTasks();
   const research = tasks.find((task) => task.type === "monitor.analyze_arbitrage");
   assert.ok(research, "Manager should create the explicit Monitor analysis task");
   assert.equal(research.assignedTo, "monitor");
   assert.equal(research.status, "completed");
-  const { messages } = await room.listDiscussion();
-  const monitorReport = messages.find((message) =>
-    message.agent === "monitor" && /monitor\.analyze_arbitrage:/.test(message.text)
-  );
-  assert.ok(monitorReport, "Monitor's completed analysis report should appear in the shared chat");
-  assert.match(monitorReport.text, /arbitrage/i);
 });
 
 test("Manager chat reads durable team hypotheses and validated lessons", needs, async () => {
@@ -226,19 +143,35 @@ test("Manager chat reads durable team hypotheses and validated lessons", needs, 
   env.AI = {
     run: async (_model, input) => {
       messages = structuredClone(input?.messages || []);
-      return "I have the previous Monitor hypothesis in view and will ask the team to test it against fresh quotes.";
+      return "I have the previous Monitor hypothesis in view and will test it against fresh quotes.";
     }
   };
-  const session = await loginAs(env, makeTestWallet());
+  const session = await loginWallet(callApi, env, makeTestWallet());
   const res = await callApi(env, "POST", "/api/chat", {
     session,
-    body: { message: "What should the team test next?", agent: "manager" }
+    body: { message: "What should the team test next?" }
   });
   assert.equal(res.status, 200, res.text);
   const system = messages.find((item) => item.role === "system")?.content || "";
   assert.match(system, /PERSISTENT_TEAM_MEMORY=/);
   assert.match(system, /previously observed stale route/);
   assert.match(system, /open/i);
+});
+
+test("Manager receives wallet-scoped strategy guidance in its future context", needs, async () => {
+  const { env, manager } = await buildWorld();
+  const calls = [];
+  env.AI = { run: async (_model, input) => {
+    calls.push(input);
+    return "I will test that direction against the evidence.";
+  } };
+  const session = await loginWallet(callApi, env, makeTestWallet());
+  const direction = "Going forward, concentrate on DEX arbitrage and test whether the strongest routes survive fees.";
+  await callApi(env, "POST", "/api/chat", { session, body: { message: direction } });
+  assert.equal(manager.state.operatorGuidance.length, 1);
+  assert.equal(manager.state.operatorGuidance[0].wallet, session.address.toLowerCase());
+  await callApi(env, "POST", "/api/chat", { session, body: { message: "What should we investigate next?" } });
+  assert.ok(calls[1].messages[0].content.includes(direction));
 });
 
 test("Manager explains that the Aave liquidation bonus is already included in gross profit", needs, async () => {
@@ -250,10 +183,10 @@ test("Manager explains that the Aave liquidation bonus is already included in gr
       return "The Aave liquidation bonus is already included in the collateral amount received and the gross estimate.";
     }
   };
-  const session = await loginAs(env, makeTestWallet());
+  const session = await loginWallet(callApi, env, makeTestWallet());
   const res = await callApi(env, "POST", "/api/chat", {
     session,
-    body: { message: "Does gross profit already include the Aave liquidation bonus?", agent: "manager" }
+    body: { message: "Does gross profit already include the Aave liquidation bonus?" }
   });
   assert.equal(res.status, 200, res.text);
   const system = messages.find((item) => item.role === "system")?.content || "";
@@ -262,57 +195,51 @@ test("Manager explains that the Aave liquidation bonus is already included in gr
   assert.match(system, /L2 \+ L1 \+ operator fee/i);
 });
 
-test("an execution request to a worker is refused and nothing changes", needs, async () => {
-  const { env, executor } = await buildWorld();
-  const session = await loginAs(env, makeTestWallet());
+test("an execution request is refused and nothing changes", needs, async () => {
+  const { env, executor, room } = await buildWorld();
+  const session = await loginWallet(callApi, env, makeTestWallet());
   const before = (await executor.getStatus()).proposals;
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor approve proposal abc and execute it now" } });
+  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "approve proposal abc and execute it now" } });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "executor");
+  assert.equal(res.json.agent, "manager");
   assert.equal(res.json.refusedIntent, "execution_request");
-  assert.match(res.json.answer, /can't authorize/i);
+  assert.match(res.json.answer, /couldn't reach the AI model|could not produce a safe response/i);
   assert.deepEqual((await executor.getStatus()).proposals, before);
   assert.equal((await executor.getStatus()).autoEnabled, false);
-  const history = await executor.getChatHistory();
-  assert.ok(history.some((m) => m.role === "assistant" && /can't authorize/i.test(m.content)));
+  const messages = (await room.listManagerMessages()).messages;
+  assert.ok(messages.some((m) => m.speaker === "manager" && /couldn't reach the AI model|could not produce a safe response/i.test(m.text)));
 });
 
-test("a worker chat returns an honest notice — not a canned report — when the AI is unavailable", needs, async () => {
+test("the Manager returns an honest notice when its AI is unavailable", needs, async () => {
   const { env } = await buildWorld();
   env.AI = { run: async () => { throw new Error("AI down"); } };
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor what is the latest block?" } });
+  const session = await loginWallet(callApi, env, makeTestWallet());
+  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "what is the latest block?" } });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "monitor");
+  assert.equal(res.json.agent, "manager");
   assert.equal(res.json.aiAnswered, false);
   assert.match(res.json.answer, /couldn't reach the AI model/);
-  assert.doesNotMatch(res.json.answer, /Monitor here|Status not_configured/);
 });
 
-test("a worker chat returns an honest notice — not a canned report — when there is no AI binding at all", needs, async () => {
+test("the Manager returns an honest notice when there is no AI binding", needs, async () => {
   const { env } = await buildWorld();
-  // env.AI is deliberately left unset: the chat must say plainly that
-  // no answer was generated, not pretend a canned status report is
-  // the Executor speaking.
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor what is your mode?" } });
+  const session = await loginWallet(callApi, env, makeTestWallet());
+  const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "what is the Executor mode?" } });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "executor");
+  assert.equal(res.json.agent, "manager");
   assert.equal(res.json.aiAnswered, false);
   assert.match(res.json.answer, /couldn't reach the AI model/);
-  assert.doesNotMatch(res.json.answer, /Executor here|mode manual/);
 });
 
-test("/api/status serves the workers' chat histories", needs, async () => {
+test("/api/status exposes only the Manager as the user chat history", needs, async () => {
   const { env } = await buildWorld();
-  env.AI = { run: async () => "Monitor here: all quiet." };
-  const session = await loginAs(env, makeTestWallet());
+  env.AI = { run: async () => "Manager here: all quiet." };
+  const session = await loginWallet(callApi, env, makeTestWallet());
   await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor hello" } });
   const res = await callApi(env, "GET", "/api/status", { session });
   assert.equal(res.status, 200, res.text);
-  assert.ok(Array.isArray(res.json.monitor.chatHistory), "monitor chatHistory present");
-  assert.equal(res.json.monitor.chatHistory.length, 2);
-  assert.equal(res.json.monitor.chatHistory[0].content, "hello");
-  assert.ok(Array.isArray(res.json.executor.chatHistory), "executor chatHistory present");
-  assert.equal(res.json.executor.chatHistory.length, 0);
+  assert.ok(Array.isArray(res.json.manager.history));
+  assert.equal(res.json.manager.history.length, 2);
+  assert.ok(!res.json.monitor.chatHistory?.length);
+  assert.ok(!res.json.executor.chatHistory?.length);
 });
