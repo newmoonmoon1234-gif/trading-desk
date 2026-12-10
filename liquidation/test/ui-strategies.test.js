@@ -499,13 +499,15 @@ test("strategy tabs exist: nav, four pages, workflow panels live on Liquidations
     assert.ok(!overview.includes(`id="${id}"`), `${id} must not stay on Overview`);
     assert.ok(liquidations.includes(`id="${id}"`), `${id} must live on the Liquidations page`);
   }
-  // The workers' discussion showcases on Overview with quick prompts,
-  // and the Manager chat is a bottom-right popup on every page.
+  // The workers' discussion is a read-only showcase. User conversation
+  // is only the bottom-right Manager popup, with no presets or other chat.
   assert.ok(overview.includes('id="discussionPanel"'), "discussion showcases on Overview");
-  assert.ok(overview.includes('data-discussion-prompt='), "discussion has quick prompts");
+  assert.ok(!html.includes('data-discussion-prompt='), "no preset worker prompts");
+  assert.ok(!html.includes('id="discussionForm"'), "no direct worker chat composer");
+  assert.ok(!html.includes('id="chatAgent"'), "no agent selector");
   assert.ok(html.includes('id="chatPopup"'), "Manager chat popup exists");
   assert.ok(html.includes('id="chatPopupToggle"'), "popup has a toggle");
-  assert.ok(html.includes('class="chat-hint"'), "chat opens with a neutral hint, not a canned greeting");
+  assert.ok(!html.includes('class="chat-hint"'), "chat starts empty and contains only live AI messages");
   // Each strategy page has its own live data table.
   const arbitrage = html.slice(html.indexOf('id="tab-arbitrage"'), html.indexOf('id="tab-lending"'));
   assert.ok(arbitrage.includes('id="arbOppsRows"'), "Arbitrage page has its opportunities table");
