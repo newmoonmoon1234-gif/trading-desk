@@ -293,7 +293,7 @@
           </div>
           <span id="mcpCredentialChip" class="status-chip neutral">NOT CONFIGURED</span>
         </div>
-        <p class="muted small">Available to the configured operator wallet. Connect ChatGPT or another compatible MCP client to this command center. The connection is read-only: it can inspect agent health, scan freshness, discussions, tasks, strategy findings, and audit events. It cannot approve, sign, or send transactions.</p>
+        <p class="muted small">Bring your own AI model by connecting an MCP-compatible client to this command center. Your model can inspect live agent health, scan freshness, discussions, tasks, strategy findings, audit events, and persistent research memory. This is a read-only tool bridge: it does not change the in-app Manager model and cannot approve, sign, or send transactions.</p>
         <div class="mcp-connection-grid">
           <label for="mcpEndpoint">Remote MCP server URL
             <input id="mcpEndpoint" type="url" readonly value="https://flashloan.click/mcp" spellcheck="false">
@@ -314,14 +314,14 @@
         </div>
         <p id="mcpCredentialStatus" class="muted small" role="status" aria-live="polite">Loading your MCP connection status…</p>
         <div class="mcp-instructions">
-          <strong>Connect from ChatGPT when your plan supports custom MCP servers:</strong>
+          <strong>Connect your own AI client when it supports remote MCP servers:</strong>
           <ol>
             <li>In ChatGPT on the web, open Plugins, select <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
             <li>Enter <strong>https://flashloan.click/mcp</strong> as the public HTTPS server URL.</li>
             <li>Choose Bearer authentication and paste the token generated above.</li>
             <li>Review the listed read-only tools, then create and test the connection.</li>
           </ol>
-          <p class="muted tiny">Custom MCP connections are available on supported paid plans. Pro currently supports read/fetch access; Business and Enterprise/Edu have full MCP controls. Only the configured operator wallet can create or revoke this site's token. The token is stored as a hash and shown once. It is separate from wallet login and transaction approval.</p>
+          <p class="muted tiny">The MCP client uses its own model while Flashloan.Click supplies live read-only tools. Only the configured operator wallet can create or revoke this site's token. The token is stored as a hash and shown once. It is separate from wallet login and transaction approval.</p>
         </div>
       </section>
 
