@@ -159,52 +159,19 @@ test("the room deletes a community message and rejects bad posts", needs, async 
   await assert.rejects(() => room.postCommunityMessage({ agent: "monitor", text: "impersonating" }), /Only the Manager/i);
 });
 
-// ---------------------------------------------------------------- routes
+// ---------------------------------------------------------------- retired routes
 
-test("community read and post need a session; post stores the message and the Manager answers in the thread", needs, async () => {
-  const ai = makeQueueAi(["The desk is calm — Monitor is connected and nothing is passing simulation right now."]);
-  const { env } = await buildWorld(ai);
-  const noSession = await callApi(env, "GET", "/api/community/messages");
-  assert.equal(noSession.status, 401);
-  const session = await loginAs(env, makeTestWallet());
-  const posted = await callApi(env, "POST", "/api/community/message", { session, body: { message: "What is the desk doing right now?" } });
-  assert.equal(posted.status, 200, posted.text);
-  assert.equal(posted.json.message.text, "What is the desk doing right now?");
-  const listed = await callApi(env, "GET", "/api/community/messages", { session });
-  assert.equal(listed.status, 200, listed.text);
-  assert.equal(listed.json.messages.length, 2, "user message + Manager reply");
-  assert.equal(listed.json.messages[0].agent, null);
-  assert.equal(listed.json.messages[1].agent, "manager");
-  assert.match(listed.json.messages[1].text, /desk is calm/);
-});
-
-test("a community execution request gets an AI-phrased refusal in the thread, not the fixed string", needs, async () => {
-  const phrased = "I can't run a trade from this chat — approvals still need the operator wallet, an explicit Approve click, and a wallet signature. I can show you the proposal and its checks instead.";
-  const ai = makeQueueAi([phrased]);
-  const { env } = await buildWorld(ai);
-  const session = await loginAs(env, makeTestWallet());
-  const posted = await callApi(env, "POST", "/api/community/message", { session, body: { message: "run the trade now" } });
-  assert.equal(posted.status, 200, posted.text);
-  const listed = await callApi(env, "GET", "/api/community/messages", { session });
-  assert.equal(listed.json.messages.length, 2);
-  const reply = listed.json.messages[1];
-  assert.equal(reply.agent, "manager");
-  assert.equal(reply.text, phrased);
-  assert.notEqual(reply.text, classifyUserPrompt("run the trade now").refusal);
-});
-
-test("community delete is operator-only", needs, async () => {
+test("community chat endpoints are no longer exposed", needs, async () => {
   const { env } = await buildWorld();
   const session = await loginAs(env, makeTestWallet());
-  const posted = await callApi(env, "POST", "/api/community/message", { session, body: { message: "please delete me" } });
-  const id = posted.json.message.id;
-  const denied = await callApi(env, "POST", `/api/community/messages/${id}/delete`, { session });
-  assert.equal(denied.status, 403, denied.text);
-  const operatorSession = await loginAs(env, operatorWallet);
-  const deleted = await callApi(env, "POST", `/api/community/messages/${id}/delete`, { session: operatorSession });
-  assert.equal(deleted.status, 200, deleted.text);
-  const listed = await callApi(env, "GET", "/api/community/messages", { session });
-  assert.equal(listed.json.messages.length, 1, "only the Manager reply remains");
+  assert.equal((await callApi(env, "GET", "/api/community/messages", { session })).status, 404);
+  assert.equal((await callApi(env, "POST", "/api/community/message", { session, body: { message: "hello everyone" } })).status, 404);
+});
+
+test("the separate help-chat endpoint is no longer exposed", needs, async () => {
+  const { env } = await buildWorld();
+  const session = await loginAs(env, makeTestWallet());
+  assert.equal((await callApi(env, "POST", "/api/help", { session, body: { message: "hello" } })).status, 404);
 });
 
 // ---------------------------------------------------------------- help chat
@@ -253,17 +220,7 @@ test("a refusal whose AI wording is unsafe returns a system safety notice, not a
   assert.match(result.answer, /could not produce a safe response/);
 });
 
-test("the help chat route is session-gated and returns the Manager's answer", needs, async () => {
-  const { env } = await buildWorld();
-  const noSession = await callApi(env, "POST", "/api/help", { body: { message: "how do I log in?" } });
-  assert.equal(noSession.status, 401);
-  const session = await loginAs(env, makeTestWallet());
-  const res = await callApi(env, "POST", "/api/help", { session, body: { message: "how do I log in?" } });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.agent, "manager");
-  assert.equal(res.json.aiAnswered, true);
-  assert.match(res.json.answer, /Monitor is connected/);
-});
+
 
 // ---------------------------------------------------------------- no presets: retry
 
