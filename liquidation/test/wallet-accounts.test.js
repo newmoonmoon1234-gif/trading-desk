@@ -202,8 +202,13 @@ test("sign out ends the session but the account and history persist on reconnect
 });
 
 test("delete needs the exact phrase; after delete the account and Manager memory are gone", needs, async () => {
-  const { env, manager } = await buildWorld();
+  const { env, manager, room } = await buildWorld();
   const connected = await connectWallet(env, operatorWallet);
+  const mcp = await callApi(env, "POST", "/api/mcp/credentials", {
+    headers: sessionHeaders(connected),
+    body: { label: "delete-test" }
+  });
+  assert.equal(mcp.status, 200, mcp.text);
   env.AI = { run: async () => "I will test that direction against the evidence." };
   await callApi(env, "POST", "/api/chat", {
     headers: sessionHeaders(connected),
@@ -226,6 +231,7 @@ test("delete needs the exact phrase; after delete the account and Manager memory
   assert.equal(deleted.json.deleted, true);
   assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()], undefined, "private Manager transcript is deleted");
   assert.equal(manager.state.operatorGuidance.length, 0, "saved strategy guidance is deleted");
+  assert.equal((await room.getMcpCredential(OPERATOR)).active, false, "the wallet's MCP token is revoked");
   // The old session is dead now: the session gate refuses it (401 —
   // the account is gone, so the session no longer resolves). The
   // proof the account is gone is the fresh reconnect below.
