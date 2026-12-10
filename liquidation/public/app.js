@@ -83,18 +83,6 @@ const state = {
   settings: null,
   discussionMessages: [],
   discussionAvailable: null, // null = not yet checked, true/false after first fetch
-  discussionPromptBusy: false,
-  // Community chat (owner direction 2026-12-02): the public thread,
-  // an array of { id, at, wallet, agent, text } from
-  // GET /api/community/messages. The Manager answers in the thread.
-  communityMessages: [],
-  communityAvailable: null,
-  communityPromptBusy: false,
-  // Help chat (owner direction 2026-12-02): the separate
-  // user↔Manager help thread, an array of { role, content } kept
-  // only in this browser — the server keeps its own history.
-  helpThread: [],
-  helpBusy: false,
   managerRoomMessages: [],
   discussionPaused: false,
   discussionFilter: "all",
@@ -3053,7 +3041,6 @@ async function loadOpsEvents(reset = false) {
 
 // ---------------------------------------------------------------- Manager-only chat
 const CHAT_AGENT_LABELS = { manager: "Manager AI" };
-function chatAgentLabel() { return "Manager AI"; }
 function appendMessage(role, text, _agent = "manager", error = false, note = null) {
   const box = $("#chatMessages");
   if (!box) return;
