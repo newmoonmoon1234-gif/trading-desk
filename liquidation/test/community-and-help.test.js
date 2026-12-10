@@ -243,15 +243,14 @@ test("the help chat refuses an execution request with a fresh AI phrasing, not t
   assert.equal(result.aiAnswered, true);
 });
 
-test("a refusal whose AI wording does not read as a refusal falls back to the fixed string", needs, async () => {
-  // The model answered with a non-refusal ("Executor answer.") — a
-  // refusal must actually refuse, so the fixed string is the safety
-  // floor, not a preset UX.
+test("a refusal whose AI wording is unsafe returns a system safety notice, not a canned reply", needs, async () => {
+  // The model answered with a non-refusal ("Executor answer."). Do not
+  // invent a canned conversational refusal; return a clear system notice.
   const ai = makeQueueAi(["Executor answer."]);
   const { manager } = await buildWorld(ai);
   const result = await manager.helpChat("approve proposal abc and execute it now");
   assert.equal(result.refusedIntent, "execution_request");
-  assert.equal(result.answer, classifyUserPrompt("approve proposal abc and execute it now").refusal);
+  assert.match(result.answer, /could not produce a safe response/);
 });
 
 test("the help chat route is session-gated and returns the Manager's answer", needs, async () => {
