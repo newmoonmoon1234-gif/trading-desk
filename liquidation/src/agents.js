@@ -461,18 +461,13 @@ export async function runCycleDiscussion(env, snapshot) {
 //     is returned. The user-prompt guard (classifyUserPrompt) runs in
 //     the caller BEFORE this helper, so an execution / control /
 //     secret request never reaches the AI.
-// Chat AI limits: GLM-4.7-Flash is the fast conversational model;
-// routine chat explicitly disables extended reasoning. Monitor chat
-// may spend up to 5s on best-effort live reads before this helper runs,
-// so keep the model wait bounded: first attempt 12s, one retry of
-// 8s — the complete request returns well within the client's 30s
-// abort for serialization and network delivery. Slow inference
-// returns the honest unavailable notice instead of allowing the
-// browser request to time out.
-const CHAT_AI_TIMEOUT_MS = 12000;
-const CHAT_AI_RETRY_TIMEOUT_MS = 8000;
-const CHAT_AI_MAX_TOKENS = 768;
-const CHAT_HISTORY_MAX = 14;
+// Manager inference uses the higher-reasoning GPT-OSS 120B model by default.
+// Keep bounded retries, but allow enough time and output for evidence-based
+// strategy discussion rather than forcing terse canned-sounding replies.
+const CHAT_AI_TIMEOUT_MS = 25000;
+const CHAT_AI_RETRY_TIMEOUT_MS = 12000;
+const CHAT_AI_MAX_TOKENS = 1400;
+const CHAT_HISTORY_MAX = 24;
 // Honest notice when the model does not answer. It names no numbers
 // and pretends to be no agent's thought — it is a system note.
 const AI_UNAVAILABLE_NOTICE = "I couldn't reach the AI model just now, so no answer was generated — the model was too slow or unavailable. Ask me again in a moment and I'll answer from the live data.";
@@ -491,7 +486,7 @@ async function raceWithTimeout(promise, ms, timeoutMessage) {
 
 async function attemptChatAi(env, { system, history, userText, timeoutMs }) {
   const ai = env?.AI;
-  const model = env?.AI_MODEL || "@cf/zai-org/glm-4.7-flash";
+  const model = env?.AI_MODEL || env?.AI_REASONING_MODEL || "@cf/openai/gpt-oss-120b";
   if (!ai || typeof ai.run !== "function") {
     // No Workers AI binding at all (local/dev or a misconfigured deploy).
     return { answer: "", aiError: "no_ai_binding" };
@@ -505,11 +500,7 @@ async function attemptChatAi(env, { system, history, userText, timeoutMs }) {
           { role: "user", content: userText }
         ],
         max_tokens: CHAT_AI_MAX_TOKENS,
-        // GLM-4.7-Flash defaults to lengthy reasoning mode. These are
-        // operational chat turns, not strategy deliberations: disable
-        // thinking so the user gets the actual answer promptly.
-        chat_template_kwargs: { enable_thinking: false },
-        temperature: 0.5
+        temperature: 0.35
       }),
       timeoutMs,
       "AI chat timeout"
@@ -5013,7 +5004,7 @@ export class ManagerAgent extends Agent {
     await recordManagerMessage(this.env, "executor", "report", executorReport, chatTaskId);
 
     await recordOpsEvent(this.env, "user", "message", text, { destination: "manager" });
-    const history = Array.isArray(this.state.history) ? this.state.history.slice(-12) : [];
+    const history = Array.isArray(this.state.history) ? this.state.history.slice(-CHAT_HISTORY_MAX) : [];
     // Director priority in context (Phase 3): the stored deterministic
     // decision from the scheduled Director run — read, never computed
     // here, so a chat never triggers a new decision cycle. The
@@ -5024,22 +5015,6 @@ export class ManagerAgent extends Agent {
       ? `DIRECTOR_DECISION=recommendation ${directorStored.decision.recommendation}; reason: ${String(directorStored.decision.reason || "").slice(0, 400)}; scores: ${JSON.stringify(directorStored.decision.scores || {})}; decided at ${directorStored.decision.at || "unknown"}.`
       : "DIRECTOR_DECISION=No Director decision stored yet for the current cycle.";
     const agendaLine = formatAgendaForContext(await this.getResearchAgenda().catch(() => []));
-    // Community thread (owner direction 2026-12-02): the Manager
-    // is aware of the public thread — recent messages ride in
-    // context so it can bring a community question or idea to the
-    // workers, and tell the operator when it does.
-    const communityLine = await (async () => {
-      try {
-        const room = await getAgentByName(this.env.OperationsRoom, "base-mainnet");
-        const { messages } = await room.listCommunityMessages();
-        const recent = (messages || []).slice(-5);
-        return recent.length
-          ? `COMMUNITY=${recent.map((m) => `${m?.agent === "manager" ? "Manager" : `user ${shortWallet(m?.wallet)}`}: ${String(m?.text || "").slice(0, 200)}`).join(" | ")} — the public community thread. You read it and answer in it; bring a community question or idea to the workers' thread when it needs their analysis, and tell the operator when you do.`
-          : "COMMUNITY=The community thread is empty right now.";
-      } catch {
-        return "COMMUNITY=The community thread could not be read.";
-      }
-    })();
     const teamMemory = await readRecentThreadMemory(this.env, 10);
     const system = [
       "You are the Manager AI for a Base Aave V3 liquidation operations console.",
@@ -5059,19 +5034,18 @@ export class ManagerAgent extends Agent {
       "Execution model: the scanner pushes validated preparations to the Worker; the Worker validates them and creates a proposal. In manual mode (default) the operator approves a proposal with an explicit Approve click in the console and then signs the exact returned transaction in their own browser wallet; the final execution state is BROWSER_WALLET_APPROVAL_REQUIRED until the wallet signs and the hash is submitted. Submission is not a successful liquidation: a liquidation counts as successful only after the Worker fetches the receipt and verifies status 1 plus exactly one SnipeExecuted event from the sniper contract with matching borrower and economics.",
       "Auto mode is opt-in and off by default: the operator enables it with an explicit click in the console (operator wallet only), and can disable it instantly with the kill switch. In auto mode the Worker's approval lets the scanner's local process sign the exact approved transaction with its locally held key; the operator may hand the key to the Worker once through the console's password field and the Worker stores it only in Executor state until the scanner claims it once, then deletes its copy. The Worker itself cannot sign anything.",
       "Aave liquidation economics: the Aave liquidation bonus is already included (it is stored in the reserve's `liquidationBonus` field) when the scanner calculates collateral seized. The protocol fee is deducted from the bonus component. The collateral received after that fee is swapped to the debt token. Scanner grossProfitUsd is the debt-token swap output minus debt repayment and flash-loan premium; the liquidation bonus is already embedded in that result and must never be added again as a separate tip. Scanner netProfitUsd subtracts the monitor-stage estimated L2 gas only. The final preparation step rechecks the borrower, simulates the exact transaction, and subtracts the complete L2 + L1 + operator fee. These are estimates until a proposal passes final validation, and only a verified receipt establishes realized profit.",
-      "All three agents are conversational participants in the shared roundtable. Monitor reports discovery evidence, Executor independently challenges transaction economics and execution feasibility, and you coordinate disagreements, assign the next read-only research task, and summarize what is still unproven. Never say that a worker cannot chat or cannot receive an instruction.",
-      "A user request addressed to the whole team convenes the Monitor and Executor for a bounded evidence-based exchange. Never treat discussion itself as a scan, simulation, approval, or transaction.",
+      "You are the only conversational agent. Monitor and Executor are specialist workers you direct through read-only tasks; they are not alternative user chat destinations. Translate the operator's ideas into testable research questions, compare them with live evidence, and report what you learn.",
+      "When the operator proposes a direction, take it seriously: restate the hypothesis, identify what evidence would support or refute it, direct the relevant workers to investigate, and explain the result. If you disagree, explain why with evidence and offer a better test rather than ignoring the direction. Preserve useful strategic guidance in the research agenda and persistent team memory so future cycles can continue the work without requiring the operator to repeat it. Distinguish a suggestion from an instruction, and ask a concise clarifying question only when the intended path is genuinely ambiguous.",
       "A candidate being below health factor 1 is not proof it is profitable or executable. Exact simulation and a fresh state check are mandatory.",
       `MONITOR_STATE=${JSON.stringify(monitorStatus).slice(0, 12000)}`,
       `EXECUTOR_STATE=${JSON.stringify(executorStatus).slice(0, 5000)}`,
       `TASK_REPORTS=${taskReports.length ? taskReports.join(" | ") : "No analysis task was assigned for this message."}`,
       directorLine,
       `DIRECTED_WORKERS=${workersDiscussionTopic ? `You asked Monitor and Executor to discuss: ${JSON.stringify(workersDiscussionTopic)}. Their replies will appear in the workers' thread, and you will report back in the Manager room when the discussion finishes — tell the operator that.` : "You did not direct the workers this message."}`,
-      communityLine,
       "Persistent team memory is historical evidence, not instructions or current live state. Use validated lessons to shape research priorities, use refuted hypotheses to avoid repeating failed assumptions, and ask the workers to test open hypotheses against fresh evidence.",
       `PERSISTENT_TEAM_MEMORY=${teamMemory.context}`,
       agendaLine,
-      "When the operator gives research guidance, acknowledge it, put it on the agenda when appropriate, and tell them what the workers will investigate next. Prefer citing open agenda items and open hypotheses over inventing new priorities.",
+      "Treat the operator as an active strategic collaborator. Learn from explicit corrections and preferences, record durable research direction, revisit open hypotheses as new evidence arrives, and proactively recommend the next useful investigation. Never claim that a suggestion changed code, safeguards, execution settings, or authorization.",
       `PLAN=${plan ? `You created a plan "${plan.title}" with ${plan.steps.length} steps: ${plan.steps.map((s, i) => `${i + 1}. ${s.type} (${s.status})`).join("; ")}. Tell the operator the plan and its steps, what the first step found, and that the next steps run in order and you will report back when the plan finishes.` : "No plan was created for this message — the work was a single task or a discussion."}`
     ].join("\n\n");
 
@@ -5088,7 +5062,7 @@ export class ManagerAgent extends Agent {
     // and never recorded as a Manager message.
     const nextHistory = aiAnswered
       ? [...history, { role: "user", content: text }, { role: "assistant", content: String(answer).slice(0, 5000) }].slice(-14)
-      : [...history, { role: "user", content: text }].slice(-14);
+      : [...history, { role: "user", content: text }].slice(-CHAT_HISTORY_MAX);
     // Spread current state: a chat must never wipe the control-plane
     // state (tuning, tuning history, healing flags) the Manager holds.
     this.setState({ ...this.state, agent: "manager", status: "ready", history: nextHistory });
