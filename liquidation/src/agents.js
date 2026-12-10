@@ -470,7 +470,8 @@ const CHAT_AI_MAX_TOKENS = 1400;
 const CHAT_HISTORY_MAX = 24;
 // Honest notice when the model does not answer. It names no numbers
 // and pretends to be no agent's thought — it is a system note.
-const AI_UNAVAILABLE_NOTICE = "I couldn't reach the AI model just now, so no answer was generated — the model was too slow or unavailable. Ask me again in a moment and I'll answer from the live data.";
+const AI_UNAVAILABLE_NOTICE = "I couldn't reach the AI model just now, so no answer was generated — the model was too slow or unavailable.";
+const AI_UNSAFE_REFUSAL_NOTICE = "The Manager could not produce a safe response to that request. Nothing was executed or changed.";
 
 async function raceWithTimeout(promise, ms, timeoutMessage) {
   let timer;
@@ -555,7 +556,7 @@ async function refuseWithAi(env, classification, userText) {
   ].join("\n");
   const { text, ok } = await answerWithAgentAI(env, { system, history: [], userText: String(userText || "") });
   const readsAsRefusal = ok && /\b(can't|cannot|won't|unable|not able|refuse|refusing|not permitted|not allowed)\b/i.test(String(text));
-  return readsAsRefusal ? String(text) : AI_UNAVAILABLE_NOTICE;
+  return readsAsRefusal ? String(text) : (ok ? AI_UNSAFE_REFUSAL_NOTICE : AI_UNAVAILABLE_NOTICE);
 }
 
 async function recordManagerMessage(env, speaker, kind, text, taskId = null, wallet = null) {
