@@ -4783,7 +4783,8 @@ export class ManagerAgent extends Agent {
       opts?.teamRoundtable === true ||
       /\b(?:ask|tell|have|get|direct|instruct|assign|send|put|make)\b[^.!?]{0,100}\b(?:monitor|executor|workers?|agents?|both|them)\b/i.test(text) ||
       /\b(?:discuss|talk)\b[^.!?]{0,100}\b(?:with )?(?:the )?(?:workers|monitor|executor|agents?)\b/i.test(text) ||
-      /^\s*(?:please\s+)?(?:can you\s+)?(?:work on|look into|dig into|focus on|investigate|figure out)\b[^.!?]{0,100}\b(?:arbitrage|arb|morpho|lending|liquidat\w*|strateg\w*|candidate|proposal)\b/i.test(text) ||
+      /^\s*(?:please\s+)?(?:can you\s+)?(?:work on|look into|dig into|focus on|concentrate on|prioriti[sz]e|investigate|explore|figure out|test|examine)\b[^.!?]{1,180}/i.test(text) ||
+      /\b(?:i think we should|we should|i want you to|please)\b[^.!?]{0,120}\b(?:focus|concentrate|prioriti[sz]e|investigate|explore|look into|dig into|test|examine)\b/i.test(text) ||
       /\b(?:adjust|change|improve|fix|rework|tune)\b[^.!?]{0,60}\b(?:agent|bot|functionality|behavior|behaviour|arbitrage|arb|morpho|lending|liquidat\w*|strateg\w*)\b/i.test(text)
     ) {
       workersDiscussionTopic = text;
