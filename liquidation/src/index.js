@@ -648,7 +648,10 @@ async function handleApi(request, env, ctx) {
       if (!sessionToken) return json({ error: "Wallet session token required" }, 401);
       try {
         const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-        return json(await room.deleteWalletAccount({ address, sessionToken, confirmation: String(body.confirmation || "") }));
+        const result = await room.deleteWalletAccount({ address, sessionToken, confirmation: String(body.confirmation || "") });
+        const manager = await getAgentByName(env.ManagerAgent, "operator-console");
+        await manager.deleteWalletData(address);
+        return json(result);
       } catch (error) {
         return walletAccountError(error);
       }
