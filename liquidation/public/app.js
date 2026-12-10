@@ -1073,9 +1073,9 @@ async function api(path, options = {}) {
 
 function renderMcpConnector() {
   const panel = $("#mcpConnectorPanel");
-  const operator = isOperatorWallet();
-  if (panel) panel.classList.toggle("hidden", !operator);
-  if (!operator) return;
+  const available = isLoggedIn();
+  if (panel) panel.classList.toggle("hidden", !available);
+  if (!available) return;
   const endpoint = $("#mcpEndpoint");
   if (endpoint) endpoint.value = "https://flashloan.click/mcp";
   const credential = state.mcpCredential || { active: false };
@@ -1726,8 +1726,7 @@ async function enterDesk() {
   renderMode();
   try {
     await refreshStatus();
-    if (isOperatorWallet()) await loadMcpCredential();
-    else renderMcpConnector();
+    await loadMcpCredential();
     await loadOpsEvents(true);
     await loadDiscussion();
     await loadManagerMessages();
