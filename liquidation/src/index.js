@@ -649,6 +649,7 @@ async function handleApi(request, env, ctx) {
       try {
         const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
         const result = await room.deleteWalletAccount({ address, sessionToken, confirmation: String(body.confirmation || "") });
+        await room.revokeMcpCredential(address);
         const manager = await getAgentByName(env.ManagerAgent, "operator-console");
         await manager.deleteWalletData(address);
         return json(result);
