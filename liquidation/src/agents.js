@@ -4713,12 +4713,12 @@ export class ManagerAgent extends Agent {
     const guidanceSignal = /\b(focus|concentrate|prioriti[sz]e|investigate|explore|pursue|avoid|stop\s+(?:looking|pursuing|doing)|instead|my\s+(?:idea|view|hypothesis)|i\s+think\s+we\s+should|we\s+should|test|remember|from\s+now\s+on|going\s+forward|keep\s+an\s+eye|watch\s+for)\b/i.test(text);
     if (guidanceSignal) {
       const currentGuidance = Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [];
-      const normalizedGuidance = text.slice(0, 1200);
+      const normalizedGuidance = text.slice(0, 800);
       const duplicate = currentGuidance.some((item) => normalizeWallet(item?.wallet) === wallet && String(item?.text || "").toLowerCase() === normalizedGuidance.toLowerCase());
       if (!duplicate) {
         this.setState({
           ...this.state,
-          operatorGuidance: [...currentGuidance, { at: isoNow(), wallet, text: normalizedGuidance }].slice(-100)
+          operatorGuidance: [...currentGuidance, { at: isoNow(), wallet, text: normalizedGuidance }].slice(-30)
         });
       }
     }
