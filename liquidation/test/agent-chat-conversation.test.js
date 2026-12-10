@@ -176,7 +176,7 @@ test("/api/status serves one Manager chat history for every chat message", needs
   assert.ok(Array.isArray(status.json.manager?.history), "manager.history should be an array in /api/status");
   assert.equal(status.json.manager.history.length, 4, "both messages should remain in the Manager conversation");
   assert.equal(status.json.manager.history[0].content, "hello manager, what is the latest block?");
-  assert.equal(status.json.manager.history[2].content, "@monitor what is the latest block?");
+  assert.equal(status.json.manager.history[2].content, "what is the latest block?");
   assert.ok(!status.json.monitor?.chatHistory?.length, "workers are not user-facing chat destinations");
 });
 
