@@ -89,7 +89,7 @@ test("all user chat messages reach the Manager regardless of legacy addressing",
     assert.equal(res.json.aiAnswered, true);
   }
   assert.equal(calls, messages.length);
-  assert.equal(manager.state.history.length, messages.length * 2);
+  assert.equal(manager.state.chatHistoryByWallet[session.address.toLowerCase()].length, messages.length * 2);
   assert.equal(await monitor.getChatHistory().then((items) => items.length), 0);
   assert.equal(await executor.getChatHistory().then((items) => items.length), 0);
 });
@@ -172,6 +172,27 @@ test("Manager receives wallet-scoped strategy guidance in its future context", n
   assert.equal(manager.state.operatorGuidance[0].wallet, session.address.toLowerCase());
   await callApi(env, "POST", "/api/chat", { session, body: { message: "What should we investigate next?" } });
   assert.ok(calls[1].messages[0].content.includes(direction));
+});
+
+test("Manager conversation history is private to each wallet", needs, async () => {
+  const { env, manager } = await buildWorld();
+  env.AI = { run: async (_model, input) => {
+    const user = input.messages.filter((item) => item.role === "user").at(-1)?.content || "";
+    return `Reply to ${user}.`;
+  } };
+  const walletA = await loginAs(env, makeTestWallet());
+  const walletB = await loginAs(env, makeTestWallet());
+  await callApi(env, "POST", "/api/chat", { session: walletA, body: { message: "private message from wallet A" } });
+  await callApi(env, "POST", "/api/chat", { session: walletB, body: { message: "private message from wallet B" } });
+  const statusA = await callApi(env, "GET", "/api/status", { session: walletA });
+  const statusB = await callApi(env, "GET", "/api/status", { session: walletB });
+  assert.equal(statusA.json.manager.history.length, 2);
+  assert.equal(statusB.json.manager.history.length, 2);
+  assert.match(statusA.json.manager.history[0].content, /wallet A/);
+  assert.doesNotMatch(JSON.stringify(statusA.json.manager.history), /wallet B/);
+  assert.match(statusB.json.manager.history[0].content, /wallet B/);
+  assert.doesNotMatch(JSON.stringify(statusB.json.manager.history), /wallet A/);
+  assert.equal((await manager.getStatus()).chatHistoryByWallet, undefined, "shared status must not expose private transcripts");
 });
 
 test("Manager explains that the Aave liquidation bonus is already included in gross profit", needs, async () => {
