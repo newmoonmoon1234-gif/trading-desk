@@ -4167,7 +4167,7 @@ export class ManagerAgent extends Agent {
       const result = await this._runTask(next, monitor, executor);
       const report = String(result?.report || next.type);
       await room.updateTask(next.id, { status: "completed", report, findings: result });
-      await recordManagerMessage(this.env, next.assignedTo, "report", report, next.id);
+      await recordManagerMessage(this.env, next.assignedTo, "report", report, next.id, next.requestedBy || null);
       // G1: the work was asked for by a wallet — report back to
       // that wallet, not just to the room trace above. A plan step
       // reports nothing on its own: the plan's outcome follow-up
@@ -4721,9 +4721,9 @@ export class ManagerAgent extends Agent {
     const classification = classifyUserPrompt(text);
     if (classification.refuses) {
       const answer = await refuseWithAi(this.env, classification, text);
-      await recordManagerMessage(this.env, "user", "message", text);
-      await recordManagerMessage(this.env, "manager", "message", answer);
-      await recordOpsEvent(this.env, "user", "message", text, { destination: "manager", refusedIntent: classification.intent });
+      await recordManagerMessage(this.env, "user", "message", text, null, wallet);
+      await recordManagerMessage(this.env, "manager", "message", answer, null, wallet);
+      await recordOpsEvent(this.env, "user", "message", "A private Manager request was blocked by the safety guard.", { destination: "manager", refusedIntent: classification.intent });
       return { answer, agent: "manager", monitorStatus: "unknown", executorStatus: "unknown", refusedIntent: classification.intent };
     }
 
@@ -4747,13 +4747,14 @@ export class ManagerAgent extends Agent {
     const executor = await getAgentByName(this.env.ExecutorAgent, "base-mainnet");
 
     const chatTaskId = crypto.randomUUID();
-    await recordManagerMessage(this.env, "user", "message", text);
+    await recordManagerMessage(this.env, "user", "message", text, chatTaskId, wallet);
     await recordManagerMessage(
       this.env,
       "manager",
       "task",
       "Manager requested read-only status reports from Monitor and Executor.",
-      chatTaskId
+      chatTaskId,
+      wallet
     );
 
     // General direction (owner direction 2026-11-30 — the Manager
@@ -4795,7 +4796,7 @@ export class ManagerAgent extends Agent {
       } catch {
         workersDiscussionTaskId = null;
       }
-      await recordManagerMessage(this.env, "manager", "task", `Manager asked the workers to discuss: ${text.slice(0, 300)}.`, workersDiscussionTaskId || chatTaskId);
+      await recordManagerMessage(this.env, "manager", "task", `Manager asked the workers to discuss: ${text.slice(0, 300)}.`, workersDiscussionTaskId || chatTaskId, wallet);
       await recordOpsEvent(this.env, "manager", "task_assigned", "Manager directed the workers to discuss a topic.", { task: "workers.discuss", topic: text.slice(0, 300), taskRecordId: workersDiscussionTaskId });
     }
     // Plans (G2): a multi-step request becomes a plan — ordered
@@ -4819,7 +4820,7 @@ export class ManagerAgent extends Agent {
         for (const step of plan.steps) {
           if ((step.dependsOn || []).length === 0) planStepByType.set(step.type, step.id);
         }
-        await recordManagerMessage(this.env, "manager", "task", `Manager created a plan: ${plan.title} (${plan.steps.length} steps — ${plan.steps.map((s) => s.type).join(" -> ")}).`, chatTaskId);
+        await recordManagerMessage(this.env, "manager", "task", `Manager created a plan: ${plan.title} (${plan.steps.length} steps — ${plan.steps.map((s) => s.type).join(" -> ")}).`, chatTaskId, wallet);
         await recordOpsEvent(this.env, "manager", "task_assigned", `Manager created plan "${plan.title}".`, { planId: plan.id, steps: plan.steps.length });
       } catch {
         plan = null;
@@ -4952,7 +4953,7 @@ export class ManagerAgent extends Agent {
       }
       const taskRecordId = taskRecord?.id || chatTaskId;
       const workerName = task.assignedTo === "executor" ? "Executor" : "Monitor";
-      await recordManagerMessage(this.env, "manager", "task", `Manager assigned ${task.id} to the ${workerName} Agent (${task.label}).`, taskRecordId);
+      await recordManagerMessage(this.env, "manager", "task", `Manager assigned ${task.id} to the ${workerName} Agent (${task.label}).`, taskRecordId, wallet);
       await recordOpsEvent(this.env, "manager", "task_assigned", `Manager delegated a task to the ${workerName} Agent.`, { task: task.id, taskRecordId });
       if (taskRecord) {
         try {
@@ -4979,7 +4980,7 @@ export class ManagerAgent extends Agent {
             await updateRoomTask(this.env, taskRecordId, { status: "completed", report, findings: result });
           } catch { /* store failure must not kill the chat */ }
         }
-        await recordManagerMessage(this.env, task.assignedTo, "report", report, taskRecordId);
+        await recordManagerMessage(this.env, task.assignedTo, "report", report, taskRecordId, wallet);
         await recordOpsEvent(this.env, "manager", "task_reported", report, { task: task.id, taskRecordId });
       } catch (error) {
         const report = `${task.id} failed: ${safeMessage(error)}`;
@@ -5047,10 +5048,10 @@ export class ManagerAgent extends Agent {
       `pending proposal ${executorStatus?.pendingProposal ? "yes" : "no"}`
     ].join("; ");
 
-    await recordManagerMessage(this.env, "monitor", "report", monitorReport, chatTaskId);
-    await recordManagerMessage(this.env, "executor", "report", executorReport, chatTaskId);
+    await recordManagerMessage(this.env, "monitor", "report", monitorReport, chatTaskId, wallet);
+    await recordManagerMessage(this.env, "executor", "report", executorReport, chatTaskId, wallet);
 
-    await recordOpsEvent(this.env, "user", "message", text, { destination: "manager" });
+    await recordOpsEvent(this.env, "user", "message", "A user sent a private Manager message.", { destination: "manager" });
     const walletKey = wallet || "anonymous";
     const chatHistoryByWallet = this.state.chatHistoryByWallet || {};
     const history = Array.isArray(chatHistoryByWallet[walletKey]) ? chatHistoryByWallet[walletKey].slice(-CHAT_HISTORY_MAX) : [];
@@ -5132,8 +5133,8 @@ export class ManagerAgent extends Agent {
       chatHistoryByWallet: boundedChatHistoryByWallet
     });
     if (aiAnswered) {
-      await recordOpsEvent(this.env, "manager", "message", String(answer).slice(0, 1500), { monitorStatus: monitorStatus.status, executorStatus: executorStatus.status });
-      await recordManagerMessage(this.env, "manager", "message", String(answer).slice(0, 1800), chatTaskId);
+      await recordOpsEvent(this.env, "manager", "message", "Manager replied in a private conversation.", { monitorStatus: monitorStatus.status, executorStatus: executorStatus.status });
+      await recordManagerMessage(this.env, "manager", "message", String(answer).slice(0, 1800), chatTaskId, wallet);
     } else {
       await recordOpsEvent(this.env, "manager", "ai_unavailable", AI_UNAVAILABLE_NOTICE, { monitorStatus: monitorStatus.status, executorStatus: executorStatus.status, aiError });
     }
