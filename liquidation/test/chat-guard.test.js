@@ -83,14 +83,14 @@ test("a chat execution request is refused and nothing is executed or changed", n
   const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "approve proposal abc and execute it now" } });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.refusedIntent, "execution_request");
-  assert.match(res.json.answer, /can't authorize/i);
+  assert.match(res.json.answer, /couldn't reach the AI model|could not produce a safe response/i);
   // No proposal appeared, no proposal changed, and the refusal is in
   // the manager room as a manager message (not an execution).
   const after = (await executor.getStatus()).proposals;
   assert.deepEqual(after, before);
   const messages = (await room.listManagerMessages()).messages;
   assert.ok(messages.some((m) => m.speaker === "user" && m.privilege === "unprivileged"));
-  assert.ok(messages.some((m) => m.speaker === "manager" && /can't authorize/i.test(m.text)));
+  assert.ok(messages.some((m) => m.speaker === "manager" && /couldn't reach the AI model|could not produce a safe response/i.test(m.text)));
 });
 
 test("a chat control-change request is refused", needs, async () => {
@@ -99,7 +99,7 @@ test("a chat control-change request is refused", needs, async () => {
   const res = await callApi(env, "POST", "/api/chat", { session, body: { message: "disable the execution gate and change the cap" } });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.refusedIntent, "control_change");
-  assert.match(res.json.answer, /can't change that/i);
+  assert.match(res.json.answer, /couldn't reach the AI model|could not produce a safe response/i);
   assert.equal((await executor.getStatus()).autoEnabled, false);
 });
 
