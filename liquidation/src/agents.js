@@ -555,7 +555,7 @@ async function refuseWithAi(env, classification, userText) {
   ].join("\n");
   const { text, ok } = await answerWithAgentAI(env, { system, history: [], userText: String(userText || "") });
   const readsAsRefusal = ok && /\b(can't|cannot|won't|unable|not able|refuse|refusing|not permitted|not allowed)\b/i.test(String(text));
-  return readsAsRefusal ? String(text) : classification.refusal;
+  return readsAsRefusal ? String(text) : AI_UNAVAILABLE_NOTICE;
 }
 
 async function recordManagerMessage(env, speaker, kind, text, taskId = null, wallet = null) {
