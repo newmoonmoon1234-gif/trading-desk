@@ -201,9 +201,16 @@ test("sign out ends the session but the account and history persist on reconnect
   assert.deepEqual(types, ["wallet_connected", "wallet_signed_out", "proposal_viewed", "wallet_connected"]);
 });
 
-test("delete needs the exact phrase; after delete the account is gone and reconnect starts fresh", needs, async () => {
-  const { env } = await buildWorld();
+test("delete needs the exact phrase; after delete the account and Manager memory are gone", needs, async () => {
+  const { env, manager } = await buildWorld();
   const connected = await connectWallet(env, operatorWallet);
+  env.AI = { run: async () => "I will test that direction against the evidence." };
+  await callApi(env, "POST", "/api/chat", {
+    headers: sessionHeaders(connected),
+    body: { message: "Going forward, focus on quote freshness." }
+  });
+  assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()].length, 2);
+  assert.equal(manager.state.operatorGuidance.length, 1);
   const wrongPhrase = await callApi(env, "POST", "/api/account/delete", {
     headers: sessionHeaders(connected),
     body: { address: OPERATOR, confirmation: "delete" }
@@ -217,6 +224,8 @@ test("delete needs the exact phrase; after delete the account is gone and reconn
   });
   assert.equal(deleted.status, 200, deleted.text);
   assert.equal(deleted.json.deleted, true);
+  assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()], undefined, "private Manager transcript is deleted");
+  assert.equal(manager.state.operatorGuidance.length, 0, "saved strategy guidance is deleted");
   // The old session is dead now: the session gate refuses it (401 —
   // the account is gone, so the session no longer resolves). The
   // proof the account is gone is the fresh reconnect below.
