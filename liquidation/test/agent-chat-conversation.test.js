@@ -111,57 +111,6 @@ test("a Manager chat carries a conversation: the second message sees the first",
   assert.equal(history[2].content, "and what did I just ask you about?");
 });
 
-// Same carry-over for the Monitor: its own thread, separate from the
-// Manager's, and the second message sees the first.
-test("a Monitor chat carries a conversation: the second message sees the first", needs, async () => {
-  const { env, monitor, manager } = await buildWorld();
-  const aiCalls = [];
-  env.AI = {
-    run: async (_model, input) => {
-      aiCalls.push(structuredClone(input?.messages || []));
-      return `Monitor answer ${aiCalls.length}.`;
-    }
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const first = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor what is the latest block?" } });
-  assert.equal(first.status, 200, first.text);
-  const second = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor and how many candidates are stored?" } });
-  assert.equal(second.status, 200, second.text);
-  assert.equal(aiCalls.length, 2, "expected two AI calls");
-  const secondMessages = aiCalls[1];
-  const userTexts = secondMessages.filter((m) => m.role === "user").map((m) => m.content);
-  assert.ok(userTexts.some((t) => t.includes("what is the latest block?")), "second AI call should include the first user message");
-  assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Monitor answer 1")), "second AI call should include the first assistant reply");
-  const history = await monitor.getChatHistory();
-  assert.equal(history.length, 4);
-  // The Manager's thread is untouched by the Monitor chats.
-  assert.equal(manager.state.history.length, 0);
-});
-
-// Same carry-over for the Executor.
-test("an Executor chat carries a conversation: the second message sees the first", needs, async () => {
-  const { env, executor } = await buildWorld();
-  const aiCalls = [];
-  env.AI = {
-    run: async (_model, input) => {
-      aiCalls.push(structuredClone(input?.messages || []));
-      return `Executor answer ${aiCalls.length}.`;
-    }
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const first = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor do you have a pending proposal?" } });
-  assert.equal(first.status, 200, first.text);
-  const second = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor what mode are you in?" } });
-  assert.equal(second.status, 200, second.text);
-  assert.equal(aiCalls.length, 2, "expected two AI calls");
-  const secondMessages = aiCalls[1];
-  const userTexts = secondMessages.filter((m) => m.role === "user").map((m) => m.content);
-  assert.ok(userTexts.some((t) => t.includes("do you have a pending proposal?")), "second AI call should include the first user message");
-  assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Executor answer 1")), "second AI call should include the first assistant reply");
-  const history = await executor.getChatHistory();
-  assert.equal(history.length, 4);
-});
-
 // Every public chat request, including legacy agent addressing, belongs
 // to the single Manager conversation.
 test("/api/status serves one Manager chat history for every chat message", needs, async () => {
@@ -193,7 +142,7 @@ test("the console chat is bounded and shows a thinking state (public/app.js)", a
   assert.ok(source.includes("controller.abort()"), "app.js must abort the chat request on timeout");
   assert.ok(source.includes("showThinking"), "app.js must show a thinking bubble while the chat reply is pending");
   assert.ok(source.includes("Thinking…"), "app.js must render a Thinking… bubble");
-  assert.ok(source.includes("That reply took too long"), "app.js must tell the user a timed-out reply can be retried");
+  assert.ok(source.includes("That reply is taking longer than expected"), "app.js must tell the user a timed-out reply can be retried");
   const styles = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.ok(styles.includes(".chat-bubble.thinking"), "styles.css must style the thinking bubble");
 });
