@@ -71,8 +71,7 @@ const state = {
   // array of { role: "user" | "assistant", content, agent }. The
   // selector picks the visible thread; every reply is labelled with
   // the agent that answered it.
-  chatAgent: "manager",
-  chatThreads: { manager: [], monitor: [], executor: [] },
+  chatThreads: { manager: [] },
   inFlight: new Set(),
   opsEvents: [],
   opsCursor: 0,
@@ -3109,7 +3108,6 @@ function renderChatThread() {
 async function sendChat(message) {
   const text = String(message || "").trim();
   if (!text || state.chatBusy) return;
-  state.chatAgent = "manager";
   state.chatThreads.manager.push({ role: "user", content: text, agent: "manager" });
   $("#chatMessages .chat-hint")?.remove();
   appendMessage("user", text);
@@ -3167,7 +3165,7 @@ async function refreshStatus() {
     // hydrate.
     const hydrate = (agent, history) => {
       if (!Array.isArray(history) || !history.length) return;
-      if (state.chatThreads[agent].length) return;
+      if (agent !== "manager" || state.chatThreads.manager.length) return;
       state.chatThreads[agent] = history.map((message) => ({
         role: message.role === "assistant" ? "assistant" : "user",
         content: message.content || "",
@@ -3175,8 +3173,6 @@ async function refreshStatus() {
       }));
     };
     hydrate("manager", data.manager?.history);
-    hydrate("monitor", data.monitor?.chatHistory);
-    hydrate("executor", data.executor?.chatHistory);
     state.historyHydrated = true;
     renderChatThread();
   }
@@ -3344,7 +3340,6 @@ $("#chatForm").addEventListener("submit", (event) => {
   input.value = "";
   sendChat(message);
 });
-document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => sendChat(button.dataset.prompt)));
 $("#walletConnect").addEventListener("click", connectWallet);
 $("#loginConnectButton").addEventListener("click", (e) => withBusy("login-connect", e.currentTarget, connectWallet));
 $("#loginSignInButton").addEventListener("click", (e) => withBusy("login-signin", e.currentTarget, signIn));
