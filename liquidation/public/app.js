@@ -71,8 +71,7 @@ const state = {
   // array of { role: "user" | "assistant", content, agent }. The
   // selector picks the visible thread; every reply is labelled with
   // the agent that answered it.
-  chatAgent: "team",
-  chatThreads: { manager: [], monitor: [], executor: [] },
+  chatThreads: { manager: [] },
   inFlight: new Set(),
   opsEvents: [],
   opsCursor: 0,
@@ -84,18 +83,6 @@ const state = {
   settings: null,
   discussionMessages: [],
   discussionAvailable: null, // null = not yet checked, true/false after first fetch
-  discussionPromptBusy: false,
-  // Community chat (owner direction 2026-12-02): the public thread,
-  // an array of { id, at, wallet, agent, text } from
-  // GET /api/community/messages. The Manager answers in the thread.
-  communityMessages: [],
-  communityAvailable: null,
-  communityPromptBusy: false,
-  // Help chat (owner direction 2026-12-02): the separate
-  // user↔Manager help thread, an array of { role, content } kept
-  // only in this browser — the server keeps its own history.
-  helpThread: [],
-  helpBusy: false,
   managerRoomMessages: [],
   discussionPaused: false,
   discussionFilter: "all",
@@ -253,7 +240,6 @@ function restartPolling() {
     refreshStatus().catch(() => {});
     loadOpsEvents().catch(() => {});
     loadDiscussion().catch(() => {});
-    loadCommunity().catch(() => {});
     loadManagerMessages().catch(() => {});
     loadStrategies().catch(() => {});
     loadLiveReads().catch(() => {});
@@ -450,23 +436,16 @@ function organizeWorkspace() {
   // Keep the existing, fully wired components and their IDs, but place
   // them on purpose-built pages instead of leaving every panel on Overview.
   const teamMount = $("#teamChatMount");
-  const chatPanel = $("#chatPopupPanel");
   const advancedMount = $("#settingsAdvancedMount");
   const teamComponents = [
     $(".agents-grid"),
-    chatPanel,
     $("#tasksPanel"),
     $("#discussionPanel"),
-    $("#communityPanel"),
     $("#opsRoom")
   ];
   if (teamMount) {
     for (const component of teamComponents) {
       if (!component || component.parentElement === teamMount) continue;
-      if (component === chatPanel) {
-        component.classList.remove("chat-popup-panel");
-        component.classList.add("team-chat-panel");
-      }
       teamMount.append(component);
     }
   }
@@ -539,33 +518,6 @@ function initChatPopup() {
   let saved = null;
   try { saved = localStorage.getItem(CHAT_POPUP_KEY); } catch { /* storage unavailable */ }
   setChatPopup(saved === null ? true : saved === "1");
-}
-
-// Help chat popup (owner direction 2026-12-02): the separate
-// user↔Manager help chat, bottom-left. Mirrors the operations chat
-// popup; its own localStorage key keeps the two popups independent.
-const HELP_POPUP_KEY = "flashloan-help-open";
-function setHelpPopup(open, { focus = false } = {}) {
-  const panel = $("#helpPopupPanel");
-  const toggle = $("#helpPopupToggle");
-  if (!panel || !toggle) return;
-  panel.classList.toggle("hidden", !open);
-  toggle.setAttribute("aria-expanded", open ? "true" : "false");
-  toggle.classList.toggle("is-open", open);
-  try { localStorage.setItem(HELP_POPUP_KEY, open ? "1" : "0"); } catch { /* storage unavailable */ }
-  if (open && focus) $("#helpInput")?.focus();
-}
-function initHelpPopup() {
-  const toggle = $("#helpPopupToggle");
-  if (!toggle) return;
-  toggle.addEventListener("click", () => setHelpPopup($("#helpPopupPanel")?.classList.contains("hidden"), { focus: true }));
-  $("#helpPopupClose")?.addEventListener("click", () => setHelpPopup(false));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") setHelpPopup(false);
-  });
-  let saved = null;
-  try { saved = localStorage.getItem(HELP_POPUP_KEY); } catch { /* storage unavailable */ }
-  setHelpPopup(saved === "1");
 }
 
 // Manager follow-up (G1): when delegated work finishes, the Manager
@@ -704,72 +656,6 @@ async function loadDiscussion() {
   const incoming = Array.isArray(data.messages) ? data.messages : [];
   state.discussionMessages = mergeDiscussionMessages(state.discussionMessages, incoming);
   renderDiscussionPanel();
-  if (state.chatAgent === "team") renderChatThread();
-}
-
-// ---------------------------------------------------------------- community chat (GET /api/community/messages)
-// The public thread: every logged-in wallet can post, the Manager
-// reads it and answers in it. Renders on the same 5 s poll tick as
-// the discussion thread. A user's message shows only their
-// shortened address; the Manager's rows are labelled Manager.
-function communitySenderLabel(message) {
-  if (message.agent === "manager") return "Manager";
-  const addr = String(message.wallet || "");
-  return addr ? shortAddress(addr) : "User";
-}
-function renderCommunityPanel() {
-  const box = $("#communityMessages");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!state.communityMessages.length) {
-    const empty = document.createElement("div");
-    empty.className = "disc-empty";
-    const p = document.createElement("p");
-    p.textContent = state.communityAvailable === false
-      ? "Thread endpoint not available yet — the backend is still being deployed."
-      : "No community messages yet — be the first to share an idea or ask a question.";
-    empty.append(p);
-    box.append(empty);
-  } else {
-    for (const message of state.communityMessages) {
-      const row = document.createElement("div");
-      row.className = `community-message${message.agent === "manager" ? " community-manager" : ""}`;
-      const sender = document.createElement("span");
-      sender.className = "community-sender";
-      sender.textContent = communitySenderLabel(message);
-      const paragraph = document.createElement("p");
-      paragraph.textContent = String(message.text || "");
-      row.append(sender, paragraph);
-      box.append(row);
-    }
-  }
-  $("#communityCount").textContent = `${state.communityMessages.length} MESSAGE${state.communityMessages.length === 1 ? "" : "S"}`;
-  const status = $("#communityStatus");
-  if (status) {
-    status.textContent = state.communityAvailable === false
-      ? "Thread endpoint not available yet — the backend is still being deployed."
-      : state.communityMessages.length
-        ? `Live thread · ${state.communityMessages.length} message${state.communityMessages.length === 1 ? "" : "s"} · polls every ${(Number(state.settings.pollMs) || 5000) / 1000} s`
-        : "No messages yet — the thread fills as users and the Manager post.";
-  }
-  box.scrollTop = box.scrollHeight;
-}
-async function loadCommunity() {
-  let data;
-  try {
-    data = await api("/api/community/messages");
-  } catch {
-    // A 401 already drops the user back to the login screen (api()).
-    // Any other failure leaves the last rendered thread in place.
-    if (state.communityAvailable !== false) {
-      state.communityAvailable = false;
-      renderCommunityPanel();
-    }
-    return;
-  }
-  state.communityAvailable = true;
-  state.communityMessages = Array.isArray(data.messages) ? data.messages : [];
-  renderCommunityPanel();
 }
 
 // ---------------------------------------------------------------- live chain strip (GET /api/monitor/live-reads)
@@ -1175,9 +1061,9 @@ async function api(path, options = {}) {
 
 function renderMcpConnector() {
   const panel = $("#mcpConnectorPanel");
-  const operator = isOperatorWallet();
-  if (panel) panel.classList.toggle("hidden", !operator);
-  if (!operator) return;
+  const available = isLoggedIn();
+  if (panel) panel.classList.toggle("hidden", !available);
+  if (!available) return;
   const endpoint = $("#mcpEndpoint");
   if (endpoint) endpoint.value = "https://flashloan.click/mcp";
   const credential = state.mcpCredential || { active: false };
@@ -1828,11 +1714,9 @@ async function enterDesk() {
   renderMode();
   try {
     await refreshStatus();
-    if (isOperatorWallet()) await loadMcpCredential();
-    else renderMcpConnector();
+    await loadMcpCredential();
     await loadOpsEvents(true);
     await loadDiscussion();
-    await loadCommunity();
     await loadManagerMessages();
     await loadStrategies();
     await loadDirector();
@@ -3155,31 +3039,15 @@ async function loadOpsEvents(reset = false) {
   renderOpsEvents();
 }
 
-// ---------------------------------------------------------------- chat
-const CHAT_AGENT_LABELS = { team: "Agent Team", manager: "Manager AI", monitor: "Monitor AI", executor: "Executor AI" };
-function chatAgentLabel(agent) {
-  return CHAT_AGENT_LABELS[agent] || CHAT_AGENT_LABELS.manager;
-}
-// Which agent a message is addressed to: an @mention at the start
-// wins ("@monitor ..."), otherwise the selector. The @mention is
-// left in the text the user sees; the server strips it before the
-// agent answers.
-function addressedAgent(text) {
-  const mention = String(text || "").match(/^\s*@(manager|monitor|executor|team|all|agents)(?:\s+|$)/i);
-  if (mention) {
-    const alias = mention[1].toLowerCase();
-    return ["all", "agents"].includes(alias) ? "team" : alias;
-  }
-  if (/^\s*(?:hi|hey|hello)\s+(?:(?:to|there)\s+)?(?:all|every)\s+(?:the\s+)?agents\b/i.test(String(text || ""))) return "team";
-  const selected = $("#chatAgent")?.value;
-  return CHAT_AGENT_LABELS[selected] ? selected : "manager";
-}
-function appendMessage(role, text, agent = "manager", error = false, note = null) {
+// ---------------------------------------------------------------- Manager-only chat
+const CHAT_AGENT_LABELS = { manager: "Manager AI" };
+function appendMessage(role, text, _agent = "manager", error = false, note = null) {
+  const box = $("#chatMessages");
+  if (!box) return;
   const item = document.createElement("div");
   item.className = `chat-bubble ${role}${error ? " error" : ""}`;
-  const label = role === "user" ? "You" : chatAgentLabel(agent);
   const strong = document.createElement("strong");
-  strong.textContent = label;
+  strong.textContent = role === "user" ? "You" : "Manager AI";
   const paragraph = document.createElement("p");
   paragraph.textContent = text;
   item.append(strong, paragraph);
@@ -3189,213 +3057,74 @@ function appendMessage(role, text, agent = "manager", error = false, note = null
     diagnostic.textContent = note;
     item.append(diagnostic);
   }
-  $("#chatMessages").append(item);
-  $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
+  box.append(item);
+  box.scrollTop = box.scrollHeight;
 }
-// A chat reply is bounded: the server's AI call is capped at 25s
-// but the Manager also gathers the workers' status first, so the
-// whole round-trip can take longer. If it ever hangs, the input
-// must come back — a stuck disabled input is what makes the chat
-// box feel dead. While waiting the user sees a "thinking" bubble
-// so the bot is visibly working, not silent.
-// The team request can include two read-only worker assignments plus
-// the Manager synthesis. Do not abandon a legitimate roundtable after
-// the old 30-second browser timeout; a client abort cannot roll back
-// server-side work and invites duplicate submissions.
 const CHAT_TIMEOUT_MS = 120000;
-function showThinking(agent = "manager") {
+function showThinking() {
   const item = document.createElement("div");
   item.className = "chat-bubble assistant thinking";
   const strong = document.createElement("strong");
-  strong.textContent = chatAgentLabel(agent);
+  strong.textContent = "Manager AI";
   const paragraph = document.createElement("p");
   paragraph.textContent = "Thinking…";
   item.append(strong, paragraph);
-  $("#chatMessages").append(item);
-  $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
+  $("#chatMessages")?.append(item);
+  if ($("#chatMessages")) $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
   return item;
 }
 function renderChatThread() {
   const box = $("#chatMessages");
   if (!box) return;
-  if (state.chatAgent === "team") {
-    box.innerHTML = state.discussionMessages.length
-      ? renderDiscussion(state.discussionMessages, { messageCount: state.discussionMessages.length })
-      : '<div class="chat-hint"><p>The team room is ready. Address the whole team or choose a specific agent. The Manager, Monitor, and Executor take turns here when a roundtable starts or a new scan cycle completes.</p></div>';
-    box.scrollTop = box.scrollHeight;
-    return;
-  }
-  const thread = state.chatThreads[state.chatAgent] || [];
+  const thread = state.chatThreads.manager || [];
   box.innerHTML = "";
   if (!thread.length) {
-    // No canned greeting: a neutral hint, not a message from the agent.
-    const hint = document.createElement("div");
-    hint.className = "chat-hint";
-    const p = document.createElement("p");
-    p.textContent = "No messages yet — ask anything. Every answer comes from the live model, grounded in the desk's real data.";
-    hint.append(p);
-    $("#chatMessages").append(hint);
     renderFollowupBanner();
     return;
   }
-  for (const message of thread) {
-    appendMessage(message.role, message.content || "", message.agent || state.chatAgent);
-  }
+  for (const message of thread) appendMessage(message.role, message.content || "");
   renderFollowupBanner();
 }
 async function sendChat(message) {
   const text = String(message || "").trim();
   if (!text || state.chatBusy) return;
-  const agent = addressedAgent(text);
-  const teamMode = agent === "team";
-  if (agent !== state.chatAgent) {
-    state.chatAgent = agent;
-    const select = $("#chatAgent");
-    if (select) select.value = agent;
-  }
-  if (!teamMode) {
-    state.chatThreads[agent].push({ role: "user", content: text, agent });
-    $("#chatMessages .chat-hint")?.remove();
-    appendMessage("user", text, agent);
-  }
+  state.chatThreads.manager.push({ role: "user", content: text, agent: "manager" });
+  $("#chatMessages .chat-hint")?.remove();
+  appendMessage("user", text);
   state.chatBusy = true;
-  $("#chatInput").disabled = true;
-  const thinking = showThinking(agent);
+  const input = $("#chatInput");
+  if (input) input.disabled = true;
+  const thinking = showThinking();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
   try {
-    const response = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text, agent }), signal: controller.signal });
-    thinking.remove();
-    if (teamMode) {
-      // User + Manager opening messages are written by the server to
-      // OperationsRoom before the three workers take their turns.
-      await loadDiscussion();
-      if (response.aiAnswered === false) {
-        const aiErrorLabels = {
-          no_ai_binding: "Diagnosis: the AI service is not connected on the server.",
-          timeout: "Diagnosis: the model did not answer within 25 seconds.",
-          empty_response: "Diagnosis: the model returned an empty response.",
-          error: "Diagnosis: the model call failed."
-        };
-        appendMessage("assistant", response.answer || "No Manager reply was generated.", "manager", true, aiErrorLabels[response.aiError] || null);
-      } else if (response.refusedIntent) {
-        await loadDiscussion();
-      } else if (response.teamDiscussionStarted) {
-        showToast("Agent roundtable started. Monitor, Executor, and Manager will take turns in this chat.");
-      }
-    } else {
-      const replyAgent = CHAT_AGENT_LABELS[response.agent] ? response.agent : agent;
-      const replyText = response.answer || "No response text returned.";
-      if (response.aiAnswered === false) {
-        const aiErrorLabels = {
-          no_ai_binding: "Diagnosis: the AI service is not connected on the server.",
-          timeout: "Diagnosis: the model did not answer within 25 seconds.",
-          empty_response: "Diagnosis: the model returned an empty response.",
-          error: "Diagnosis: the model call failed."
-        };
-        appendMessage("assistant", replyText, replyAgent, true, aiErrorLabels[response.aiError] || null);
-      } else {
-        state.chatThreads[replyAgent].push({ role: "assistant", content: replyText, agent: replyAgent });
-        if (replyAgent !== state.chatAgent) {
-          state.chatAgent = replyAgent;
-          const select = $("#chatAgent");
-          if (select) select.value = replyAgent;
-          renderChatThread();
-        } else {
-          appendMessage("assistant", replyText, replyAgent);
-        }
-      }
-    }
-    recordAccountActivity("discussion_posted", {});
-    await loadOpsEvents();
-    await refreshStatus();
-    await loadManagerMessages();
-  } catch (error) {
-    thinking.remove();
-    const message = error?.name === "AbortError"
-      ? "That reply took too long. The team may still be processing your request on the server. Refresh the Agent Team thread before resending so you do not accidentally duplicate the assignment."
-      : error.message;
-    appendMessage("assistant", message, teamMode ? "manager" : agent, true);
-  } finally {
-    clearTimeout(timeoutId);
-    state.chatBusy = false;
-    $("#chatInput").disabled = false;
-    $("#chatInput").focus();
-  }
-}
-
-// ---------------------------------------------------------------- help chat (POST /api/help)
-// The separate user↔Manager help chat (owner direction 2026-12-02):
-// basic help and general guidance, in its own popup and its own
-// thread. No task assignment, no worker direction, no plans — the
-// server keeps its own helpHistory. Mirrors sendChat: a thinking
-// bubble while waiting, the model-unavailable notice shown
-// distinctly when the model itself cannot answer, and the input
-// always comes back.
-function appendHelpMessage(role, text, error = false, note = null) {
-  const item = document.createElement("div");
-  item.className = `chat-bubble ${role}${error ? " error" : ""}`;
-  const label = role === "user" ? "You" : "Manager AI";
-  const strong = document.createElement("strong");
-  strong.textContent = label;
-  const paragraph = document.createElement("p");
-  paragraph.textContent = text;
-  item.append(strong, paragraph);
-  if (note) {
-    const diagnostic = document.createElement("small");
-    diagnostic.className = "chat-diagnostic";
-    diagnostic.textContent = note;
-    item.append(diagnostic);
-  }
-  $("#helpMessages").append(item);
-  $("#helpMessages").scrollTop = $("#helpMessages").scrollHeight;
-}
-async function sendHelp(message) {
-  const text = String(message || "").trim();
-  if (!text || state.helpBusy) return;
-  state.helpThread.push({ role: "user", content: text });
-  $("#helpMessages .chat-hint")?.remove();
-  appendHelpMessage("user", text);
-  state.helpBusy = true;
-  $("#helpInput").disabled = true;
-  const thinking = document.createElement("div");
-  thinking.className = "chat-bubble assistant thinking";
-  const strong = document.createElement("strong");
-  strong.textContent = "Manager AI";
-  const paragraph = document.createElement("p");
-  paragraph.textContent = "Thinking…";
-  thinking.append(strong, paragraph);
-  $("#helpMessages").append(thinking);
-  $("#helpMessages").scrollTop = $("#helpMessages").scrollHeight;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
-  try {
-    const response = await api("/api/help", { method: "POST", body: JSON.stringify({ message: text }), signal: controller.signal });
+    const response = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }), signal: controller.signal });
     thinking.remove();
     const replyText = response.answer || "No response text returned.";
     if (response.aiAnswered === false) {
-      const aiErrorLabels = {
-        no_ai_binding: "Diagnosis: the AI service is not connected on the server.",
-        timeout: "Diagnosis: the model did not answer within 25 seconds.",
-        empty_response: "Diagnosis: the model returned an empty response.",
-        error: "Diagnosis: the model call failed."
+      const labels = {
+        no_ai_binding: "The AI service is not connected on the server.",
+        timeout: "The model did not answer in time.",
+        empty_response: "The model returned an empty response.",
+        error: "The model call failed."
       };
-      appendHelpMessage("assistant", replyText, true, aiErrorLabels[response.aiError] || null);
+      appendMessage("assistant", replyText, "manager", true, labels[response.aiError] || null);
     } else {
-      state.helpThread.push({ role: "assistant", content: replyText });
-      appendHelpMessage("assistant", replyText);
+      state.chatThreads.manager.push({ role: "assistant", content: replyText, agent: "manager" });
+      appendMessage("assistant", replyText);
     }
+    recordAccountActivity("discussion_posted", {});
+    await Promise.all([loadOpsEvents(), refreshStatus(), loadManagerMessages()]);
   } catch (error) {
     thinking.remove();
     const message = error?.name === "AbortError"
-      ? "The team is taking longer than expected. Your request may still be processing on the server. Refresh the Agent Team thread before resending so you do not accidentally duplicate the assignment."
+      ? "That reply is taking longer than expected. Your Manager may still be processing the request; refresh the conversation before resending to avoid duplicating work."
       : error.message;
-    appendHelpMessage("assistant", message, true);
+    appendMessage("assistant", message, "manager", true);
   } finally {
     clearTimeout(timeoutId);
-    state.helpBusy = false;
-    $("#helpInput").disabled = false;
-    $("#helpInput").focus();
+    state.chatBusy = false;
+    if (input) { input.disabled = false; input.focus(); }
   }
 }
 
@@ -3416,7 +3145,7 @@ async function refreshStatus() {
     // hydrate.
     const hydrate = (agent, history) => {
       if (!Array.isArray(history) || !history.length) return;
-      if (state.chatThreads[agent].length) return;
+      if (agent !== "manager" || state.chatThreads.manager.length) return;
       state.chatThreads[agent] = history.map((message) => ({
         role: message.role === "assistant" ? "assistant" : "user",
         content: message.content || "",
@@ -3424,8 +3153,6 @@ async function refreshStatus() {
       }));
     };
     hydrate("manager", data.manager?.history);
-    hydrate("monitor", data.monitor?.chatHistory);
-    hydrate("executor", data.executor?.chatHistory);
     state.historyHydrated = true;
     renderChatThread();
   }
@@ -3593,62 +3320,6 @@ $("#chatForm").addEventListener("submit", (event) => {
   input.value = "";
   sendChat(message);
 });
-// Help chat form: the separate user↔Manager help thread.
-$("#helpForm").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const input = $("#helpInput");
-  const message = input.value;
-  input.value = "";
-  sendHelp(message);
-});
-// Community chat form: post to the public thread, then the
-// Manager's reply lands on the next 5 s poll.
-$("#communityForm")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (state.communityPromptBusy) return;
-  const input = $("#communityInput");
-  const status = $("#communityStatus");
-  const button = event.currentTarget.querySelector("button");
-  const message = String(input.value || "").trim();
-  if (!message) return;
-  state.communityPromptBusy = true;
-  input.disabled = true;
-  if (button) button.disabled = true;
-  try {
-    const response = await api("/api/community/message", {
-      method: "POST",
-      body: JSON.stringify({ message })
-    });
-    if (response.message) {
-      state.communityMessages = [...state.communityMessages, response.message];
-      renderCommunityPanel();
-    }
-    input.value = "";
-    if (status) status.textContent = "Posted — the Manager will answer in the thread shortly.";
-    await loadCommunity();
-  } catch (error) {
-    if (status) status.textContent = `Could not post: ${error.message || "request failed"}`;
-  } finally {
-    state.communityPromptBusy = false;
-    input.disabled = false;
-    if (button) button.disabled = false;
-  }
-});
-$("#chatAgent")?.addEventListener("change", (event) => {
-  const agent = event.currentTarget.value;
-  if (!CHAT_AGENT_LABELS[agent]) return;
-  state.chatAgent = agent;
-  renderChatThread();
-});
-document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => sendChat(button.dataset.prompt)));
-// Workers' discussion quick prompts: fill the compose box and send.
-document.querySelectorAll("[data-discussion-prompt]").forEach((button) => button.addEventListener("click", () => {
-  const input = $("#discussionInput");
-  if (!input) return;
-  input.value = button.dataset.discussionPrompt;
-  input.focus();
-  $("#discussionForm")?.requestSubmit();
-}));
 $("#walletConnect").addEventListener("click", connectWallet);
 $("#loginConnectButton").addEventListener("click", (e) => withBusy("login-connect", e.currentTarget, connectWallet));
 $("#loginSignInButton").addEventListener("click", (e) => withBusy("login-signin", e.currentTarget, signIn));
@@ -3819,60 +3490,6 @@ $("#discLatest").addEventListener("click", () => {
   if (box) box.scrollTop = box.scrollHeight;
 });
 
-$("#discussionForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (state.discussionPromptBusy) return;
-
-  const input = $("#discussionInput");
-  const status = $("#discussionPromptStatus");
-  const button = event.currentTarget.querySelector("button");
-  const message = String(input.value || "").trim();
-  if (!message) return;
-
-  state.discussionPromptBusy = true;
-  input.disabled = true;
-  button.disabled = true;
-  if (status) status.textContent = "Monitor is reviewing the current snapshot…";
-
-  try {
-    const response = await api("/api/discussion/message", {
-      method: "POST",
-      body: JSON.stringify({ message })
-    });
-
-    const incoming = Array.isArray(response.messages) ? response.messages : [];
-    state.discussionMessages = mergeDiscussionMessages(
-      state.discussionMessages,
-      incoming
-    );
-    state.discussionAvailable = true;
-    renderDiscussionPanel();
-    input.value = "";
-
-    if (status) {
-      if (response.started) {
-        // The exchange runs in the background: the workers' replies
-        // land in the thread on the next poll.
-        status.textContent = "Discussion started — Monitor and Executor will reply in the thread as they finish.";
-      } else {
-        // Count only worker replies, never the user's own message:
-        // claiming "completed" when nobody answered hid the silence.
-        const workerReplies = incoming.filter((m) => m.agent === "monitor" || m.agent === "executor").length;
-        status.textContent = workerReplies > 0
-          ? "Monitor and Executor completed their bounded discussion. No execution action was taken."
-          : "The workers did not answer — the model was too slow or unavailable. Try again in a moment.";
-      }
-    }
-  } catch (error) {
-    if (status) status.textContent = `Prompt failed: ${error.message}`;
-  } finally {
-    state.discussionPromptBusy = false;
-    input.disabled = false;
-    button.disabled = false;
-    input.focus();
-  }
-});
-
 // ---------------------------------------------------------------- journey step navigation
 document.querySelectorAll("#journeySteps .journey-step").forEach((step) => {
   step.addEventListener("click", () => {
@@ -3889,14 +3506,12 @@ document.querySelectorAll("#journeySteps .journey-step").forEach((step) => {
   organizeWorkspace();
   initTabs();
   initChatPopup();
-  initHelpPopup();
   initVideos();
   initWalletListeners();
   renderWallet();
   renderAccount();
   renderMode();
   renderDiscussionPanel();
-  renderCommunityPanel();
   renderScanState();
   showLoginScreen();
 })();

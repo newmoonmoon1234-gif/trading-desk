@@ -105,67 +105,15 @@ test("a Manager chat carries a conversation: the second message sees the first",
   assert.ok(userTexts.some((t) => t.includes("and what did I just ask you about?")), "second AI call should include the second user message");
   assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Manager answer 1")), "second AI call should include the first assistant reply");
   // The stored thread has both exchanges, in order.
-  const history = manager.state.history;
+  const history = manager.state.chatHistoryByWallet[session.address.toLowerCase()];
   assert.equal(history.length, 4);
   assert.equal(history[0].content, "what is the latest block?");
   assert.equal(history[2].content, "and what did I just ask you about?");
 });
 
-// Same carry-over for the Monitor: its own thread, separate from the
-// Manager's, and the second message sees the first.
-test("a Monitor chat carries a conversation: the second message sees the first", needs, async () => {
-  const { env, monitor, manager } = await buildWorld();
-  const aiCalls = [];
-  env.AI = {
-    run: async (_model, input) => {
-      aiCalls.push(structuredClone(input?.messages || []));
-      return `Monitor answer ${aiCalls.length}.`;
-    }
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const first = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor what is the latest block?" } });
-  assert.equal(first.status, 200, first.text);
-  const second = await callApi(env, "POST", "/api/chat", { session, body: { message: "@monitor and how many candidates are stored?" } });
-  assert.equal(second.status, 200, second.text);
-  assert.equal(aiCalls.length, 2, "expected two AI calls");
-  const secondMessages = aiCalls[1];
-  const userTexts = secondMessages.filter((m) => m.role === "user").map((m) => m.content);
-  assert.ok(userTexts.some((t) => t.includes("what is the latest block?")), "second AI call should include the first user message");
-  assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Monitor answer 1")), "second AI call should include the first assistant reply");
-  const history = await monitor.getChatHistory();
-  assert.equal(history.length, 4);
-  // The Manager's thread is untouched by the Monitor chats.
-  assert.equal(manager.state.history.length, 0);
-});
-
-// Same carry-over for the Executor.
-test("an Executor chat carries a conversation: the second message sees the first", needs, async () => {
-  const { env, executor } = await buildWorld();
-  const aiCalls = [];
-  env.AI = {
-    run: async (_model, input) => {
-      aiCalls.push(structuredClone(input?.messages || []));
-      return `Executor answer ${aiCalls.length}.`;
-    }
-  };
-  const session = await loginAs(env, makeTestWallet());
-  const first = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor do you have a pending proposal?" } });
-  assert.equal(first.status, 200, first.text);
-  const second = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor what mode are you in?" } });
-  assert.equal(second.status, 200, second.text);
-  assert.equal(aiCalls.length, 2, "expected two AI calls");
-  const secondMessages = aiCalls[1];
-  const userTexts = secondMessages.filter((m) => m.role === "user").map((m) => m.content);
-  assert.ok(userTexts.some((t) => t.includes("do you have a pending proposal?")), "second AI call should include the first user message");
-  assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Executor answer 1")), "second AI call should include the first assistant reply");
-  const history = await executor.getChatHistory();
-  assert.equal(history.length, 4);
-});
-
-// The Manager's thread must be served through /api/status (it is the
-// default chat partner and the thread the console rehydrates after a
-// reload), alongside the workers' threads.
-test("/api/status serves the Manager's chat history as well as the workers'", needs, async () => {
+// Every public chat request, including legacy agent addressing, belongs
+// to the single Manager conversation.
+test("/api/status serves one Manager chat history for every chat message", needs, async () => {
   const { env } = await buildWorld();
   env.AI = { run: async () => "Manager answer." };
   const session = await loginAs(env, makeTestWallet());
@@ -175,10 +123,10 @@ test("/api/status serves the Manager's chat history as well as the workers'", ne
   const status = await callApi(env, "GET", "/api/status", { session });
   assert.equal(status.status, 200, status.text);
   assert.ok(Array.isArray(status.json.manager?.history), "manager.history should be an array in /api/status");
-  assert.equal(status.json.manager.history.length, 2, "manager history should hold the one exchange");
+  assert.equal(status.json.manager.history.length, 4, "both messages should remain in the Manager conversation");
   assert.equal(status.json.manager.history[0].content, "hello manager, what is the latest block?");
-  assert.ok(Array.isArray(status.json.monitor?.chatHistory), "monitor.chatHistory should be an array in /api/status");
-  assert.equal(status.json.monitor.chatHistory.length, 2, "monitor history should hold the one exchange");
+  assert.equal(status.json.manager.history[2].content, "what is the latest block?");
+  assert.ok(!status.json.monitor?.chatHistory?.length, "workers are not user-facing chat destinations");
 });
 
 // The console chat must never leave the input stuck disabled: the
@@ -194,7 +142,7 @@ test("the console chat is bounded and shows a thinking state (public/app.js)", a
   assert.ok(source.includes("controller.abort()"), "app.js must abort the chat request on timeout");
   assert.ok(source.includes("showThinking"), "app.js must show a thinking bubble while the chat reply is pending");
   assert.ok(source.includes("Thinking…"), "app.js must render a Thinking… bubble");
-  assert.ok(source.includes("That reply took too long"), "app.js must tell the user a timed-out reply can be retried");
+  assert.ok(source.includes("That reply is taking longer than expected"), "app.js must tell the user a timed-out reply can be retried");
   const styles = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.ok(styles.includes(".chat-bubble.thinking"), "styles.css must style the thinking bubble");
 });
@@ -203,13 +151,13 @@ test("the console chat is bounded and shows a thinking state (public/app.js)", a
 // records the exchange in that agent's thread, so the refusal itself
 // is part of the conversation and the next message has context.
 test("a refused chat is recorded in the thread, so the conversation keeps its context", needs, async () => {
-  const { env, executor } = await buildWorld();
+  const { env, room } = await buildWorld();
   env.AI = { run: async () => "Executor answer." };
   const session = await loginAs(env, makeTestWallet());
   const refused = await callApi(env, "POST", "/api/chat", { session, body: { message: "@executor approve the pending proposal now", agent: "executor" } });
   assert.equal(refused.status, 200, refused.text);
   assert.ok(refused.json.refusedIntent, "expected a refused intent");
-  const history = await executor.getChatHistory();
-  assert.ok(history.length >= 2, "the refused exchange should be recorded");
-  assert.ok(history.some((m) => m.role === "assistant" && /can't authorize/i.test(m.content)), "the refusal should be in the thread");
+  const messages = (await room.listManagerMessages()).messages;
+  assert.ok(messages.some((m) => m.speaker === "user" && /approve the pending proposal/i.test(m.text)), "the request should be recorded in the Manager room");
+  assert.ok(messages.some((m) => m.speaker === "manager" && /could not produce a safe response|couldn't reach the AI model/i.test(m.text)), "the non-canned safety notice should be recorded in the Manager room");
 });

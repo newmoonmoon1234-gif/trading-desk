@@ -69,6 +69,7 @@ export function createAgendaItem(input, { now = null } = {}) {
     priority: normalizePriority(input?.priority),
     status: normalizeStatus(input?.status || "open"),
     source: short(input?.source, 40) || "manager",
+    sourceWallet: /^0x[a-f0-9]{40}$/i.test(String(input?.sourceWallet || "")) ? String(input.sourceWallet).toLowerCase() : null,
     linkedIdeaIds: Array.isArray(input?.linkedIdeaIds)
       ? input.linkedIdeaIds.map((id) => String(id).slice(0, 80)).slice(0, 8)
       : [],
@@ -115,6 +116,9 @@ export function upsertAgendaItem(list, itemOrPatch) {
         strategyId: itemOrPatch.strategyId !== undefined ? normalizeStrategy(itemOrPatch.strategyId) : prev.strategyId,
         priority: itemOrPatch.priority !== undefined ? normalizePriority(itemOrPatch.priority) : prev.priority,
         status: itemOrPatch.status !== undefined ? normalizeStatus(itemOrPatch.status) : prev.status,
+        sourceWallet: itemOrPatch.sourceWallet !== undefined
+          ? (/^0x[a-f0-9]{40}$/i.test(String(itemOrPatch.sourceWallet || "")) ? String(itemOrPatch.sourceWallet).toLowerCase() : null)
+          : prev.sourceWallet,
         nextCheck: itemOrPatch.nextCheck !== undefined ? (short(itemOrPatch.nextCheck, 300) || null) : prev.nextCheck,
         linkedIdeaIds: Array.isArray(itemOrPatch.linkedIdeaIds)
           ? itemOrPatch.linkedIdeaIds.map((x) => String(x).slice(0, 80)).slice(0, 8)

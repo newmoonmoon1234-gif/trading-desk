@@ -201,9 +201,22 @@ test("sign out ends the session but the account and history persist on reconnect
   assert.deepEqual(types, ["wallet_connected", "wallet_signed_out", "proposal_viewed", "wallet_connected"]);
 });
 
-test("delete needs the exact phrase; after delete the account is gone and reconnect starts fresh", needs, async () => {
-  const { env } = await buildWorld();
+test("delete needs the exact phrase; after delete the account and Manager memory are gone", needs, async () => {
+  const { env, manager, room } = await buildWorld();
   const connected = await connectWallet(env, operatorWallet);
+  const mcp = await callApi(env, "POST", "/api/mcp/credentials", {
+    headers: sessionHeaders(connected),
+    body: { label: "delete-test" }
+  });
+  assert.equal(mcp.status, 200, mcp.text);
+  env.AI = { run: async () => "I will test that direction against the evidence." };
+  await callApi(env, "POST", "/api/chat", {
+    headers: sessionHeaders(connected),
+    body: { message: "Going forward, focus on quote freshness." }
+  });
+  assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()].length, 2);
+  assert.equal(manager.state.operatorGuidance.length, 1);
+  assert.ok(manager.state.researchAgenda.some((item) => item.sourceWallet === OPERATOR.toLowerCase()), "operator guidance is tagged in the shared agenda");
   const wrongPhrase = await callApi(env, "POST", "/api/account/delete", {
     headers: sessionHeaders(connected),
     body: { address: OPERATOR, confirmation: "delete" }
@@ -217,6 +230,11 @@ test("delete needs the exact phrase; after delete the account is gone and reconn
   });
   assert.equal(deleted.status, 200, deleted.text);
   assert.equal(deleted.json.deleted, true);
+  assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()], undefined, "private Manager transcript is deleted");
+  assert.equal(manager.state.operatorGuidance.length, 0, "saved strategy guidance is deleted");
+  assert.equal(manager.state.researchAgenda.some((item) => item.sourceWallet === OPERATOR.toLowerCase()), false, "operator-sourced agenda items are deleted");
+  assert.equal((await room.getMcpCredential(OPERATOR)).active, false, "the wallet's MCP token is revoked");
+  assert.equal((await room.listManagerMessages()).messages.some((message) => message.wallet === OPERATOR.toLowerCase()), false, "wallet-scoped Manager room messages are deleted");
   // The old session is dead now: the session gate refuses it (401 —
   // the account is gone, so the session no longer resolves). The
   // proof the account is gone is the fresh reconnect below.

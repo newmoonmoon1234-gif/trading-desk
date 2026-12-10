@@ -175,166 +175,22 @@ test("the legacy discussion URL does not allow arbitrary posting", needs, async 
   assert.equal(res.status, 404);
 });
 
-test("worker-room reads and prompts require a wallet session (any wallet may prompt)", needs, async () => {
+test("users cannot post directly to the worker discussion room", needs, async () => {
   const { env } = await buildWorld();
-
+  const session = await loginAs(env, makeTestWallet());
   const publicRead = await callApi(env, "GET", "/api/discussion");
   assert.equal(publicRead.status, 401);
-  // A bearer token is not a session.
-  const wrongRead = await callApi(env, "GET", "/api/discussion", { token: "wrong-token" });
-  assert.equal(wrongRead.status, 401);
-
-  const denied = await callApi(env, "POST", "/api/discussion/message", {
+  const read = await callApi(env, "GET", "/api/discussion", { session });
+  assert.equal(read.status, 200, read.text);
+  const anonymousPost = await callApi(env, "POST", "/api/discussion/message", {
     body: { message: "Review search coverage", agent: "executor" }
   });
-  assert.equal(denied.status, 401);
-
-  // Any logged-in wallet may prompt the workers; only operator
-  // actions are operator-restricted.
-  const session = await loginAs(env, makeTestWallet());
-  // The workers answer with real AI thought: mock the model with a
-  // grounded message (no numbers, so it passes the grounding check)
-  // so both workers post.
-  const inferenceCalls = [];
-  env.AI = { run: async (model, input) => {
-    inferenceCalls.push({ model, input });
-    return { choices: [{ message: { content: "I reviewed the current snapshot and found nothing new to report." } }] };
-  } };
-  const accepted = await callApi(env, "POST", "/api/discussion/message", {
+  const signedInPost = await callApi(env, "POST", "/api/discussion/message", {
     session,
     body: { message: "Review search coverage", agent: "executor" }
   });
-
-  assert.equal(accepted.status, 200, accepted.text);
-  // The exchange runs in the background: the response returns the
-  // user's message immediately (started: true) and the workers'
-  // replies land in the thread — in the test harness the route awaits
-  // the exchange inline (no ctx), so they are already there.
-  assert.equal(accepted.json.started, true);
-  assert.ok(Array.isArray(accepted.json.messages));
-  assert.equal(accepted.json.messages.length, 1);
-  assert.equal(accepted.json.messages[0].agent, "user");
-  assert.equal(accepted.json.messages[0].kind, "note");
-  assert.equal(accepted.json.messages[0].text, "Review search coverage");
-
-  const messages = await getDiscussion(env);
-  assert.equal(messages.length, 4);
-  assert.deepEqual(
-    messages.map((message) => message.agent),
-    ["user", "monitor", "executor", "monitor"]
-  );
-  assert.equal(messages[1].kind, "assessment");
-  assert.equal(messages[2].kind, "update");
-  assert.equal(messages[3].kind, "assessment");
-  assert.equal(inferenceCalls.length, 3, "Monitor, Executor, then Monitor follow-up all answered");
-  assert.ok(inferenceCalls.every((call) => call.model === "@cf/zai-org/glm-4.7-flash"));
-  assert.ok(inferenceCalls.every((call) => call.input.chat_template_kwargs?.enable_thinking === false));
-  assert.ok(inferenceCalls.every((call) => call.input.max_tokens <= 256));
-  assert.ok(inferenceCalls.every((call) => call.input.messages[0].content.includes("unknown does not mean read-only")));
-  assert.ok(inferenceCalls.every((call) => call.input.messages[0].content.includes("Never recommend or direct any liquidation")));
-});
-
-test("Manager worker prompt reports monitor estimate statuses accurately", needs, async () => {
-  const { env, monitor } = await buildWorld();
-
-  monitor.state = {
-    ...monitor.state,
-    status: "connected",
-    cycleId: "mixed-prompt-cycle",
-    latestBlock: 1000,
-    indexedBlock: 999,
-    counters: { borrowersChecked: 4, simulationPassed: 1, simulationFailed: 1, eModeSkipped: 0 },
-    candidates: [
-      snapshotCandidate({ id: "passed", healthFactor: 0.98, netProfitUsd: 8, simulationStatus: "passed" }),
-      snapshotCandidate({ id: "failed", healthFactor: 0.80, netProfitUsd: 999, simulationStatus: "failed" }),
-      snapshotCandidate({ id: "watch", healthFactor: 1.08, netProfitUsd: 0, simulationStatus: "watch" }),
-      snapshotCandidate({ id: "not-run", healthFactor: 0.90, netProfitUsd: 500, simulationStatus: "not_run" })
-    ]
-  };
-
-  const session = await loginAs(env, makeTestWallet());
-  // Mock the model with a grounded message using only the numbers in
-  // this cycle's allow-list, so the Monitor's real AI answer posts.
-  env.AI = { run: async () => ({ choices: [{ message: { content: "Screening found passed=1, failed=1, watchOnly=1, notEvaluated=1 with top estimated net profit 8 and lowest health factor 0.98." } }] }) };
-  const result = await callApi(env, "POST", "/api/discussion/message", {
-    session,
-    body: { message: "Review current candidate quality" }
-  });
-
-  assert.equal(result.status, 200, result.text);
-  assert.equal(result.json.started, true);
-  const messages = await getDiscussion(env);
-  assert.equal(messages.length, 4);
-  const monitorText = messages[1].text;
-  assert.match(monitorText, /passed=1, failed=1, watchOnly=1, notEvaluated=1/);
-  assert.match(monitorText, /top estimated net profit 8/);
-  assert.match(monitorText, /lowest health factor 0.98/);
-});
-
-test("no Executor answer means no Monitor follow-up: the exchange stays bounded", needs, async () => {
-  const { env } = await buildWorld();
-  const session = await loginAs(env, makeTestWallet());
-  // Monitor answers; the Executor call returns empty, so nothing is
-  // posted for it — and with nothing to respond to, Monitor posts no
-  // follow-up either.
-  env.AI = {
-    run: async (_model, input) => {
-      const text = JSON.stringify(input?.messages || []);
-      if (/MONITOR_PREVIOUS_CONTRIBUTION/.test(text)) {
-        return { choices: [{ message: { content: "" } }] };
-      }
-      return { choices: [{ message: { content: "I reviewed the current snapshot and found nothing new to report." } }] };
-    }
-  };
-  const result = await callApi(env, "POST", "/api/discussion/message", {
-    session,
-    body: { message: "Review search coverage" }
-  });
-  assert.equal(result.status, 200, result.text);
-  const messages = await getDiscussion(env);
-  assert.equal(messages.length, 2);
-  assert.deepEqual(messages.map((m) => m.agent), ["user", "monitor"]);
-});
-
-test("workers remember the thread: a follow-up prompt carries the earlier exchange", needs, async () => {
-  const { env } = await buildWorld();
-  const session = await loginAs(env, makeTestWallet());
-  // Capture what the model is asked, per call: prompt 1 is three
-  // calls (Monitor, Executor, Monitor follow-up), prompt 2 is three
-  // more. The second prompt's Monitor call must contain the first
-  // exchange.
-  const seen = [];
-  env.AI = {
-    run: async (_model, input) => {
-      seen.push(JSON.stringify(input?.messages || []));
-      return { choices: [{ message: { content: "I reviewed the current snapshot and found nothing new to report." } }] };
-    }
-  };
-  const first = await callApi(env, "POST", "/api/discussion/message", {
-    session,
-    body: { message: "Review search coverage" }
-  });
-  assert.equal(first.status, 200, first.text);
-  const second = await callApi(env, "POST", "/api/discussion/message", {
-    session,
-    body: { message: "What about the borrowers you skipped?" }
-  });
-  assert.equal(second.status, 200, second.text);
-  assert.equal(seen.length, 6);
-  // Prompt 1's follow-up (call 3) answers the Executor's response.
-  assert.match(seen[2], /EXECUTOR_PREVIOUS_CONTRIBUTION/);
-  assert.match(seen[2], /found nothing new to report/);
-  // The second prompt's Monitor call carries the earlier exchange.
-  assert.match(seen[3], /Review search coverage/);
-  assert.match(seen[3], /found nothing new to report/);
-  assert.match(seen[3], /What about the borrowers you skipped/);
-  // And the thread itself holds both exchanges (4 messages each).
-  const messages = await getDiscussion(env);
-  assert.equal(messages.length, 8);
-  assert.deepEqual(
-    messages.map((message) => message.agent),
-    ["user", "monitor", "executor", "monitor", "user", "monitor", "executor", "monitor"]
-  );
+  assert.equal(anonymousPost.status, 404);
+  assert.equal(signedInPost.status, 404);
 });
 
 test("Manager tuning context reports monitor estimate statuses accurately", needs, async () => {

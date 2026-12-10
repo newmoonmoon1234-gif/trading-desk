@@ -82,6 +82,13 @@ test("test deps load", () => {
   assert.equal(typeof Agents.ManagerAgent, "function");
 });
 
+test("free-form concentration guidance is passed to the workers even outside fixed strategy names", needs, async () => {
+  const direction = "I think we should concentrate on quote freshness and stale-route detection.";
+  const { result, tasks } = await focusOn(direction);
+  assert.equal(result.workersDiscussionTopic, direction);
+  assert.ok(tasks.some((task) => task.type === "workers.discuss"));
+});
+
 test("\"focus on arbitrage\" assigns the arbitrage analysis, plans it, and directs the workers", needs, async () => {
   const { result, tasks, plans, systems } = await focusOn("focus on arbitrage");
   assert.equal(result.refusedIntent, undefined);

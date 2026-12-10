@@ -159,7 +159,7 @@ const SESSION_GET_PATHS = new Set([
   "/api/manager/messages",
   "/api/manager/tasks",
   "/api/manager/plans",
-  "/api/community/messages",
+  "/api/mcp/credentials",
   "/api/thread-memory",
   "/api/director",
   "/api/prices",
@@ -170,16 +170,14 @@ const SESSION_GET_PATHS = new Set([
   "/api/executor/auto-window"
 ]);
 
-// Desk writes any logged-in wallet may do: prompt the workers, refresh
-// the monitor, chat with the Manager, ask the Manager for help, post in
-// the community thread, verify a receipt, hit the AUTO kill switch (safe
-// direction only — it can only turn automation off).
+// Desk writes any logged-in wallet may do: chat with the Manager, manage
+// its own read-only MCP credential, refresh the monitor, verify a receipt,
+// and hit the AUTO kill switch (safe direction only).
 const SESSION_POST_PATHS = new Set([
-  "/api/discussion/message",
   "/api/monitor/refresh",
   "/api/chat",
-  "/api/help",
-  "/api/community/message",
+  "/api/mcp/credentials",
+  "/api/mcp/credentials/revoke",
   "/api/executor/verify",
   "/api/executor/auto/disable"
 ]);
@@ -198,9 +196,7 @@ const OPERATOR_POST_PATHS = new Set([
   "/api/executor/auto-window",
   "/api/executor/auto-window/cancel",
   "/api/manager/tasks",
-  "/api/manager/tuning/reset",
-  "/api/mcp/credentials",
-  "/api/mcp/credentials/revoke"
+  "/api/manager/tuning/reset"
 ]);
 
 // Dynamic operator-action paths (per-strategy pause/resume, task
@@ -224,12 +220,6 @@ function isPlanCancelPath(pathname) {
     && pathname.split("/").length === 6;
 }
 
-function isCommunityDeletePath(pathname) {
-  // Strict shape: /api/community/messages/<id>/delete (6 segments).
-  return pathname.startsWith("/api/community/messages/")
-    && pathname.endsWith("/delete")
-    && pathname.split("/").length === 6;
-}
 
 // Login routes: exempt from the session gate (they ARE the login).
 function isLoginRoute(method, pathname) {
@@ -240,30 +230,6 @@ function isLoginRoute(method, pathname) {
 
 function idempotencyKey(request) {
   return String(request.headers.get("idempotency-key") || "").trim() || null;
-}
-
-// Chat addressing (POST /api/chat): the user addresses one agent.
-// An @mention at the start of the message wins ("@monitor ...",
-// "@executor ...", "@manager ..."); otherwise the client's `agent`
-// field; otherwise the Manager. The @mention is stripped before the
-// message reaches the agent so it never pollutes the question or
-// the history. A bare "@monitor" with no question becomes a status
-// ask for that agent. Unknown agents fall back to the Manager.
-const CHAT_AGENTS = new Set(["manager", "monitor", "executor", "team"]);
-function resolveChatAgent(message, requested) {
-  const text = String(message || "");
-  const mention = text.match(/^\s*@(manager|monitor|executor|team|all|agents)(?:\s+|$)/i);
-  if (mention) {
-    const alias = mention[1].toLowerCase();
-    const agent = ["all", "agents"].includes(alias) ? "team" : alias;
-    const rest = text.slice(mention[0].length).trim();
-    return { agent, message: rest || "Please introduce yourselves and review the current operation together." };
-  }
-  if (/^\s*(?:hi|hey|hello)\s+(?:(?:to|there)\s+)?(?:all|every)\s+(?:the\s+)?agents\b/i.test(text)) {
-    return { agent: "team", message: text };
-  }
-  const agent = CHAT_AGENTS.has(String(requested || "").toLowerCase()) ? String(requested).toLowerCase() : "manager";
-  return { agent, message: text };
 }
 
 // Background AI work (cycle discussions, prompted worker exchanges):
@@ -507,12 +473,10 @@ async function handleApi(request, env, ctx) {
   let session = null;
   if (!isLoginRoute(method, url.pathname)) {
     const isOperatorAction =
-      (method === "GET" && url.pathname === "/api/mcp/credentials") ||
       (method === "POST" && OPERATOR_POST_PATHS.has(url.pathname)) ||
       (method === "POST" && isStrategyPauseResumePath(url.pathname)) ||
       (method === "POST" && isTaskCancelPath(url.pathname)) ||
-      (method === "POST" && isPlanCancelPath(url.pathname)) ||
-      (method === "POST" && isCommunityDeletePath(url.pathname));
+      (method === "POST" && isPlanCancelPath(url.pathname));
     const isSessionRoute =
       (method === "GET" && SESSION_GET_PATHS.has(url.pathname)) ||
       (method === "POST" && SESSION_POST_PATHS.has(url.pathname)) ||
@@ -684,7 +648,11 @@ async function handleApi(request, env, ctx) {
       if (!sessionToken) return json({ error: "Wallet session token required" }, 401);
       try {
         const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-        return json(await room.deleteWalletAccount({ address, sessionToken, confirmation: String(body.confirmation || "") }));
+        const result = await room.deleteWalletAccount({ address, sessionToken, confirmation: String(body.confirmation || "") });
+        await room.revokeMcpCredential(address);
+        const manager = await getAgentByName(env.ManagerAgent, "operator-console");
+        await manager.deleteWalletData(address);
+        return json(result);
       } catch (error) {
         return walletAccountError(error);
       }
@@ -707,22 +675,6 @@ async function handleApi(request, env, ctx) {
       return json(await room.listDiscussion());
     }
 
-    // Prompt into the workers' room. The browser cannot choose an
-    // agent identity or invoke worker methods; it can only post text
-    // as "user". Any logged-in wallet may prompt (session gate above).
-    // The user's message (or the guard refusal) returns immediately;
-    // the Monitor -> Executor exchange runs in the background, so the
-    // client never waits ~50s for two slow model calls — the replies
-    // land in the thread on the next poll.
-    if (method === "POST" && url.pathname === "/api/discussion/message") {
-      const body = await readJson(request, 4096);
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      const begun = await manager.beginWorkersDiscussion(body.message);
-      if (begun.refusedIntent) return json(begun);
-      await runInBackground(ctx, manager.runWorkersDiscussionAndReport(body.message, { wallet: session.address }), "workers discussion failed");
-      return json({ ...begun, started: true });
-    }
-
     // Separate Manager-room transcript: operator/Manager messages plus
     // task assignments and reports from the two workers. Follow-up
     // messages are addressed to one wallet (G1): a follow-up is only
@@ -735,9 +687,13 @@ async function handleApi(request, env, ctx) {
       const { messages } = await room.listManagerMessages();
       const wallet = normalizeWalletAddress(session?.address);
       return json({
-        messages: (Array.isArray(messages) ? messages : []).filter(
-          (m) => !m?.wallet || normalizeWalletAddress(m.wallet) === wallet
-        )
+        messages: (Array.isArray(messages) ? messages : []).filter((m) => {
+          if (m?.wallet) return normalizeWalletAddress(m.wallet) === wallet;
+          // Hide legacy unscoped user/Manager chat messages written before
+          // wallet-private transcripts existed. Keep global worker reports
+          // and task/audit records visible to the whole desk.
+          return !(m?.kind === "message" && ["user", "manager"].includes(m?.speaker));
+        })
       });
     }
 
@@ -962,7 +918,7 @@ async function handleApi(request, env, ctx) {
       const monitor = await getAgentByName(env.MonitorAgent, "base-mainnet");
       const executor = await getAgentByName(env.ExecutorAgent, "base-mainnet");
       const [managerState, monitorState, executorState, monitorChatHistory, executorChatHistory] = await Promise.all([
-        manager.getStatus(), monitor.getSnapshot(), executor.getStatus(),
+        manager.getStatus({ wallet: session.address }), monitor.getSnapshot(), executor.getStatus(),
         monitor.getChatHistory(), executor.getChatHistory()
       ]);
       const scannerRuntime = {
@@ -973,11 +929,12 @@ async function handleApi(request, env, ctx) {
         note: "The scanner runs as a short-lived GitHub Actions job; its latest completed cycle is shown in Monitor status."
       };
       const strategies = createDefaultRegistry({ env }).getAllStatuses();
+      const { operatorGuidance: _privateOperatorGuidance, ...publicManagerState } = managerState || {};
       return json({
         app: "Flashloan.Click",
         chainId: 8453,
         strategies,
-        manager: managerState,
+        manager: publicManagerState,
         monitor: { ...monitorState, chatHistory: monitorChatHistory },
         executor: { ...executorState, chatHistory: executorChatHistory },
         scannerRuntime,
@@ -1009,102 +966,18 @@ async function handleApi(request, env, ctx) {
 
     if (method === "POST" && url.pathname === "/api/chat") {
       const body = await readJson(request, 8192);
-      const { agent, message } = resolveChatAgent(body.message, body.agent);
-      if (agent === "team") {
-        // Persist the operator prompt before any model call or worker
-        // assignment. The browser polls this shared room while the
-        // Manager is working, so a slow roundtable never makes the
-        // user's message appear to vanish or arrive out of order.
-        const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-        await room.postDiscussionMessage({ agent: "user", kind: "note", text: message });
-        const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-        const result = await manager.chat(message, { wallet: session.address, teamRoundtable: true });
-        if (result?.answer && result.aiAnswered !== false) {
-          await room.postDiscussionMessage({ agent: "manager", kind: "note", text: String(result.answer).slice(0, 1800) });
-        }
-        for (const report of Array.isArray(result?.teamWorkReports) ? result.teamWorkReports : []) {
-          if (!["monitor", "executor"].includes(report?.agent)) continue;
-          if (!["update", "error"].includes(report?.kind)) continue;
-          const reportText = String(report?.text || "").trim().slice(0, 1800);
-          if (!reportText) continue;
-          await room.postDiscussionMessage({
-            agent: report.agent,
-            kind: report.kind,
-            text: reportText
-          });
-        }
-        if (result?.workersDiscussionTopic && !result?.refusedIntent) {
-          await runInBackground(
-            ctx,
-            manager.promptWorkers(result.workersDiscussionTopic, result.workersDiscussionTaskId || null, { userMessagePosted: true }),
-            "team roundtable failed"
-          );
-        }
-        return json({
-          ...result,
-          agent: "team",
-          teamRoundtable: true,
-          teamDiscussionStarted: Boolean(result?.workersDiscussionTopic && !result?.refusedIntent)
-        });
-      }
-      if (agent === "monitor") {
-        const monitor = await getAgentByName(env.MonitorAgent, "base-mainnet");
-        return json(await monitor.chat(message));
-      }
-      if (agent === "executor") {
-        const executor = await getAgentByName(env.ExecutorAgent, "base-mainnet");
-        return json(await executor.chat(message));
-      }
+      const message = String(body.message || "").trim();
+      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
+      // One user-facing channel by design: all messages, including
+      // legacy @monitor/@executor/@team prefixes or agent fields, go
+      // to the Manager. The Manager may delegate read-only work.
+      const normalized = message.replace(/^\s*@(manager|monitor|executor|team|all|agents)(?:\s+|$)/i, "").trim() || message;
       const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      const result = await manager.chat(message, { wallet: session.address });
-      // The Manager can direct the workers in any way: when the chat
-      // asked them to discuss a topic, the exchange runs in the
-      // background and lands in the workers' thread.
+      const result = await manager.chat(normalized, { wallet: session.address });
       if (result?.workersDiscussionTopic) {
         await runInBackground(ctx, manager.promptWorkers(result.workersDiscussionTopic, result.workersDiscussionTaskId || null), "manager-directed workers discussion failed");
       }
-      return json(result);
-    }
-
-    // Help chat (owner direction 2026-12-02): a separate
-    // user↔Manager chat for basic help and general guidance. Own
-    // history, no task assignment, no worker direction, no plans.
-    if (method === "POST" && url.pathname === "/api/help") {
-      const body = await readJson(request, 8192);
-      const message = String(body.message || "").trim();
-      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      return json(await manager.helpChat(message, { wallet: session.address }));
-    }
-
-    // Community chat (owner direction 2026-12-02): the public
-    // thread where logged-in users and the agents talk — idea
-    // sharing, user communication, instructions and guidance.
-    if (method === "GET" && url.pathname === "/api/community/messages") {
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      return json(await room.listCommunityMessages());
-    }
-    if (method === "POST" && url.pathname === "/api/community/message") {
-      const body = await readJson(request, 8192);
-      const message = String(body.message || "").trim();
-      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      const stored = await room.postCommunityMessage({ wallet: session.address, text: message });
-      // The Manager answers in the thread in the background, so the
-      // user's message is stored first and the reply lands on the
-      // next poll.
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      await runInBackground(ctx, manager.replyToCommunity(message, { wallet: session.address }), "manager community reply failed");
-      return json({ message: stored });
-    }
-    if (method === "POST" && isCommunityDeletePath(url.pathname)) {
-      // Operator-only (isCommunityDeletePath is part of
-      // isOperatorAction above). The community thread is public to
-      // every logged-in wallet; only the operator removes a message.
-      const id = decodeURIComponent(url.pathname.slice("/api/community/messages/".length, -"/delete".length));
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      const deleted = await room.deleteCommunityMessage(id);
-      return json({ deleted });
+      return json({ ...result, agent: "manager" });
     }
 
     if (method === "GET" && url.pathname.startsWith("/api/executor/proposal/")) {
