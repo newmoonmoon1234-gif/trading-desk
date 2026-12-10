@@ -344,13 +344,6 @@
                 <button id="discPause" class="btn-ghost" type="button" aria-pressed="false">Pause thread</button>
                 <button id="discLatest" class="btn-ghost" type="button">Jump to latest ↓</button>
               </div>
-              <div class="quick-prompts discussion-prompts"><button type="button" data-discussion-prompt="What did the latest scan find?">Latest scan findings</button><button type="button" data-discussion-prompt="Are any candidates passing simulation right now?">Any candidates passing?</button><button type="button" data-discussion-prompt="What should we be watching next?">What should we watch next?</button></div>
-              <form id="discussionForm" class="chat-form discussion-compose">
-                <input id="discussionInput" maxlength="2000" autocomplete="off" placeholder="Join the workers' discussion…" aria-label="Message Monitor and Executor">
-                <button class="send-button" type="submit" aria-label="Send to workers">➤</button>
-              </form>
-              <p id="discussionPromptStatus" class="muted tiny" aria-live="polite">Your prompt starts one bounded Monitor → Executor discussion. It can never authorize an execution.</p>
-              <p class="muted tiny">Polls every 5 s with the rest of the deck. Only messages the agents actually posted appear here — nothing is scripted.</p>
               <!-- Strategy reporting for the transcript (Phase 9): factual
                    one-line summaries computed in the browser from
                    /api/strategies — labelled as a dashboard summary, NOT
@@ -369,27 +362,6 @@
                 <div id="threadMemoryLines"><p class="muted small">Loading agent ideas…</p></div>
               </div>
             </article>
-
-      <!-- ============ COMMUNITY CHAT (owner direction 2026-12-02) ============ -->
-      <!-- The public thread: every logged-in wallet can post, the
-           Manager reads it and answers in it. Idea sharing, user
-           communication, instructions and guidance. Chat is
-           conversation only — it can never approve, execute, sign,
-           or change a safeguard, gate, cap, or allowlist. Messages
-           are visible to every logged-in wallet; a user's message
-           shows only their shortened address. -->
-      <article class="panel community-panel" id="communityPanel" aria-label="Community chat">
-        <div class="panel-head"><div><p class="kicker">COMMUNITY CHAT · EVERYONE LOGGED IN</p><h2>Community</h2></div><span id="communityCount" class="count-pill">0 MESSAGES</span></div>
-        <p class="muted small">Talk with other users and the agents here — share ideas, ask for guidance, or pass the Manager an instruction. The Manager reads this thread and answers here. <span id="communityStatus">Thread loading…</span></p>
-        <div id="communityMessages" class="discussion-messages" aria-live="polite">
-          <div class="disc-empty" id="communityEmpty"><p>No community messages yet — be the first to share an idea or ask a question.</p></div>
-        </div>
-        <form id="communityForm" class="chat-form discussion-compose">
-          <input id="communityInput" maxlength="2000" autocomplete="off" placeholder="Share an idea or ask the community…" aria-label="Message the community">
-          <button class="send-button" type="submit" aria-label="Send to community">➤</button>
-        </form>
-        <p class="muted tiny">Polls every 5 s with the rest of the deck. Messages are visible to every logged-in wallet — your address shows shortened. The Manager's replies here are real AI answers, never scripted.</p>
-      </article>
 
       <!-- ============ STRATEGY DIRECTOR (Phase 9, slimmed) ============ -->
       <!-- Director + controls only. The three strategy cards live on
@@ -869,52 +841,23 @@
 
         <footer class="footer"><span>FLASHLOAN.CLICK · AGENTIC FINANCE AT ITS BEST</span><a href="/terms">Terms</a><span>Private control plane · No transaction is sent by page load or chat</span></footer>
       </main>
-      <!-- Manager chat popup: the user↔agent chat lives here,
-           bottom-right, on every page. The panel keeps its ids, so
-           all chat wiring is unchanged. -->
+      <!-- The only user-facing conversation channel: the Manager. -->
       <div class="chat-popup" id="chatPopup">
         <button id="chatPopupToggle" class="chat-popup-toggle" type="button" aria-expanded="false" aria-controls="chatPopupPanel">
           <span class="chat-popup-toggle-icon" aria-hidden="true">✦</span>
-          <span>Agent team</span>
+          <span>Manager</span>
         </button>
-            <article class="panel chat-panel chat-popup-panel hidden" id="chatPopupPanel">
-              <div class="panel-head"><div><p class="kicker">OPERATIONS CHAT</p><h2>Shared agent roundtable</h2></div><span class="live-dot-label"><i></i> PRIVATE SESSION</span><button id="chatPopupClose" class="btn-ghost" type="button" aria-label="Close chat">✕</button></div>
-              <div id="chatMessages" class="chat-messages" aria-live="polite">
-                <div class="chat-hint"><p>This is the shared room: you, Manager, Monitor, and Executor can all speak here. The agents take turns, challenge one another with live evidence, and coordinate the next research step.</p></div>
-              </div>
-              <form id="chatForm" class="chat-form">
-                <select id="chatAgent" aria-label="Which agent to message">
-                  <option value="team" selected>All agents · Team roundtable</option>
-                  <option value="manager">Manager only</option>
-                  <option value="monitor">Monitor only</option>
-                  <option value="executor">Executor only</option>
-                </select>
-                <input id="chatInput" maxlength="2000" autocomplete="off" placeholder="Talk to the whole team, or use @manager / @monitor / @executor…"  aria-label="Message an agent">
-                <button class="send-button" type="submit" aria-label="Send message">➤</button>
-              </form>
-              <div class="quick-prompts"><button type="button" data-prompt="Give me the current status of all three agents.">Agent status</button><button type="button" data-prompt="Refresh the Aave monitor and summarize the latest snapshot.">Refresh monitor</button><button type="button" data-prompt="Explain the execution policy and what is still missing.">Execution readiness</button></div>
-            </article>
-      </div>
-      <!-- Help chat popup (owner direction 2026-12-02): a separate
-           user↔Manager chat for basic help and general guidance,
-           bottom-left so it never covers the operations chat. Own
-           history, no task assignment, no worker direction, no
-           plans. Every answer comes from the live model. -->
-      <div class="help-popup" id="helpPopup">
-        <button id="helpPopupToggle" class="help-popup-toggle" type="button" aria-expanded="false" aria-controls="helpPopupPanel">
-          <span class="help-popup-toggle-icon" aria-hidden="true">?</span>
-          <span>Help</span>
-        </button>
-            <article class="panel chat-panel chat-popup-panel hidden" id="helpPopupPanel">
-              <div class="panel-head"><div><p class="kicker">HELP · USER ↔ MANAGER</p><h2>Ask for help</h2></div><span class="live-dot-label"><i></i> PRIVATE SESSION</span><button id="helpPopupClose" class="btn-ghost" type="button" aria-label="Close help">✕</button></div>
-              <div id="helpMessages" class="chat-messages" aria-live="polite">
-                <div class="chat-hint"><p>Basic help and general guidance — how the desk works, the three strategies, wallet login, approvals, the $0.50 profit rule. Every answer comes from the live model. For desk control and directions to the workers, use the Manager chat.</p></div>
-              </div>
-              <form id="helpForm" class="chat-form">
-                <input id="helpInput" maxlength="2000" autocomplete="off" placeholder="Ask how something works…" aria-label="Message the Manager for help">
-                <button class="send-button" type="submit" aria-label="Send help message">➤</button>
-              </form>
-            </article>
+        <article class="panel chat-panel chat-popup-panel hidden" id="chatPopupPanel">
+          <div class="panel-head"><div><p class="kicker">PRIVATE OPERATIONS CHAT</p><h2>Talk to your Manager</h2></div><span class="live-dot-label"><i></i> PRIVATE SESSION</span><button id="chatPopupClose" class="btn-ghost" type="button" aria-label="Close chat">✕</button></div>
+          <div id="chatMessages" class="chat-messages" aria-live="polite">
+            <div class="chat-hint"><p>Your Manager is your single point of contact. Share ideas, challenge a strategy, ask questions, or tell it what path to investigate. It will explain its reasoning, direct the workers, and keep useful guidance in its research agenda.</p></div>
+          </div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" maxlength="2000" autocomplete="off" placeholder="Tell your Manager what to investigate…" aria-label="Message the Manager">
+            <button class="send-button" type="submit" aria-label="Send message">➤</button>
+          </form>
+          <div class="quick-prompts"><button type="button" data-prompt="Give me the current status of the operation and explain what needs attention.">Operation status</button><button type="button" data-prompt="Focus on arbitrage. Investigate the strongest opportunities and explain the evidence.">Focus on arbitrage</button><button type="button" data-prompt="Explain the execution policy and what is still missing.">Execution readiness</button></div>
+        </article>
       </div>
     </div>
   </div>
