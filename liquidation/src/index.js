@@ -159,7 +159,7 @@ const SESSION_GET_PATHS = new Set([
   "/api/manager/messages",
   "/api/manager/tasks",
   "/api/manager/plans",
-  "/api/community/messages",
+  "/api/mcp/credentials",
   "/api/thread-memory",
   "/api/director",
   "/api/prices",
@@ -178,6 +178,8 @@ const SESSION_POST_PATHS = new Set([
   "/api/discussion/message",
   "/api/monitor/refresh",
   "/api/chat",
+  "/api/mcp/credentials",
+  "/api/mcp/credentials/revoke",
   "/api/help",
   "/api/community/message",
   "/api/executor/verify",
@@ -199,8 +201,7 @@ const OPERATOR_POST_PATHS = new Set([
   "/api/executor/auto-window/cancel",
   "/api/manager/tasks",
   "/api/manager/tuning/reset",
-  "/api/mcp/credentials",
-  "/api/mcp/credentials/revoke"
+
 ]);
 
 // Dynamic operator-action paths (per-strategy pause/resume, task
@@ -483,7 +484,6 @@ async function handleApi(request, env, ctx) {
   let session = null;
   if (!isLoginRoute(method, url.pathname)) {
     const isOperatorAction =
-      (method === "GET" && url.pathname === "/api/mcp/credentials") ||
       (method === "POST" && OPERATOR_POST_PATHS.has(url.pathname)) ||
       (method === "POST" && isStrategyPauseResumePath(url.pathname)) ||
       (method === "POST" && isTaskCancelPath(url.pathname)) ||
