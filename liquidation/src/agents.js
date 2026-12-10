@@ -3695,8 +3695,14 @@ export class ManagerAgent extends Agent {
       for (const number of extractNumbers(line)) allowedNumbers.add(number);
       return line;
     });
+    const operatorGuidance = (Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [])
+      .filter((item) => normalizeWallet(item?.wallet) === normalizeWallet(this.env?.OPERATOR_ADDRESS))
+      .slice(-10)
+      .map((item) => String(item.text || "").slice(0, 500));
     const contextText = [
       "Strategy snapshots (use only these numbers):",
+      "Operator strategic guidance (preferences and hypotheses, not market evidence):",
+      ...(operatorGuidance.length ? operatorGuidance.map((item) => `operator guidance: ${item}`) : ["No operator strategic guidance recorded."]),
       ...contextLines,
       ...liveLines,
       ...(ideaLines.length > 0
@@ -3719,6 +3725,7 @@ export class ManagerAgent extends Agent {
         "JSON: {\"recommendation\": \"aave_liquidation\" | \"dex_arbitrage\" | \"morpho_lending\" | \"no_action\", \"reason\": \"...\", \"evidence\": [\"...\"]}.",
         "Use ONLY the numbers in the facts below. Never invent an opportunity, quote, profit, balance, or transaction outcome.",
         "Open thread ideas below are hypotheses from other agents, not facts: never present one as established, and cite its test criteria when you mention it.",
+        "Operator strategic guidance is a prioritization preference or hypothesis, not evidence. Consider it seriously, but validate it against the live snapshots and never recommend a strategy that fails its floors or safety checks.",
         "Never recommend a strategy that does not clear its floors. Prefer realized net profit after all costs, not gross returns.",
         "This is a recommendation only. Never claim to have approved, signed, broadcast, or submitted a transaction, and never suggest bypassing risk limits, simulations, or execution gates.",
         "The reason must cite the numbers in the facts (1-2 sentences, under 500 characters). Write numbers plainly, without commas."
