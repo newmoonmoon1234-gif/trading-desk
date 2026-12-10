@@ -105,7 +105,7 @@ test("a Manager chat carries a conversation: the second message sees the first",
   assert.ok(userTexts.some((t) => t.includes("and what did I just ask you about?")), "second AI call should include the second user message");
   assert.ok(secondMessages.some((m) => m.role === "assistant" && m.content.includes("Manager answer 1")), "second AI call should include the first assistant reply");
   // The stored thread has both exchanges, in order.
-  const history = manager.state.history;
+  const history = manager.state.chatHistoryByWallet[session.address.toLowerCase()];
   assert.equal(history.length, 4);
   assert.equal(history[0].content, "what is the latest block?");
   assert.equal(history[2].content, "and what did I just ask you about?");
