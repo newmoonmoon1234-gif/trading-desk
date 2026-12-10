@@ -921,11 +921,12 @@ async function handleApi(request, env, ctx) {
         note: "The scanner runs as a short-lived GitHub Actions job; its latest completed cycle is shown in Monitor status."
       };
       const strategies = createDefaultRegistry({ env }).getAllStatuses();
+      const { operatorGuidance: _privateOperatorGuidance, ...publicManagerState } = managerState || {};
       return json({
         app: "Flashloan.Click",
         chainId: 8453,
         strategies,
-        manager: managerState,
+        manager: publicManagerState,
         monitor: { ...monitorState, chatHistory: monitorChatHistory },
         executor: { ...executorState, chatHistory: executorChatHistory },
         scannerRuntime,
