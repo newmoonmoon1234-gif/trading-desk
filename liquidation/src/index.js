@@ -242,30 +242,6 @@ function idempotencyKey(request) {
   return String(request.headers.get("idempotency-key") || "").trim() || null;
 }
 
-// Chat addressing (POST /api/chat): the user addresses one agent.
-// An @mention at the start of the message wins ("@monitor ...",
-// "@executor ...", "@manager ..."); otherwise the client's `agent`
-// field; otherwise the Manager. The @mention is stripped before the
-// message reaches the agent so it never pollutes the question or
-// the history. A bare "@monitor" with no question becomes a status
-// ask for that agent. Unknown agents fall back to the Manager.
-const CHAT_AGENTS = new Set(["manager", "monitor", "executor", "team"]);
-function resolveChatAgent(message, requested) {
-  const text = String(message || "");
-  const mention = text.match(/^\s*@(manager|monitor|executor|team|all|agents)(?:\s+|$)/i);
-  if (mention) {
-    const alias = mention[1].toLowerCase();
-    const agent = ["all", "agents"].includes(alias) ? "team" : alias;
-    const rest = text.slice(mention[0].length).trim();
-    return { agent, message: rest || "Please introduce yourselves and review the current operation together." };
-  }
-  if (/^\s*(?:hi|hey|hello)\s+(?:(?:to|there)\s+)?(?:all|every)\s+(?:the\s+)?agents\b/i.test(text)) {
-    return { agent: "team", message: text };
-  }
-  const agent = CHAT_AGENTS.has(String(requested || "").toLowerCase()) ? String(requested).toLowerCase() : "manager";
-  return { agent, message: text };
-}
-
 // Background AI work (cycle discussions, prompted worker exchanges):
 // run it in the Worker's execution context when one exists
 // (production — the response returns immediately and the AI call
@@ -1009,102 +985,18 @@ async function handleApi(request, env, ctx) {
 
     if (method === "POST" && url.pathname === "/api/chat") {
       const body = await readJson(request, 8192);
-      const { agent, message } = resolveChatAgent(body.message, body.agent);
-      if (agent === "team") {
-        // Persist the operator prompt before any model call or worker
-        // assignment. The browser polls this shared room while the
-        // Manager is working, so a slow roundtable never makes the
-        // user's message appear to vanish or arrive out of order.
-        const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-        await room.postDiscussionMessage({ agent: "user", kind: "note", text: message });
-        const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-        const result = await manager.chat(message, { wallet: session.address, teamRoundtable: true });
-        if (result?.answer && result.aiAnswered !== false) {
-          await room.postDiscussionMessage({ agent: "manager", kind: "note", text: String(result.answer).slice(0, 1800) });
-        }
-        for (const report of Array.isArray(result?.teamWorkReports) ? result.teamWorkReports : []) {
-          if (!["monitor", "executor"].includes(report?.agent)) continue;
-          if (!["update", "error"].includes(report?.kind)) continue;
-          const reportText = String(report?.text || "").trim().slice(0, 1800);
-          if (!reportText) continue;
-          await room.postDiscussionMessage({
-            agent: report.agent,
-            kind: report.kind,
-            text: reportText
-          });
-        }
-        if (result?.workersDiscussionTopic && !result?.refusedIntent) {
-          await runInBackground(
-            ctx,
-            manager.promptWorkers(result.workersDiscussionTopic, result.workersDiscussionTaskId || null, { userMessagePosted: true }),
-            "team roundtable failed"
-          );
-        }
-        return json({
-          ...result,
-          agent: "team",
-          teamRoundtable: true,
-          teamDiscussionStarted: Boolean(result?.workersDiscussionTopic && !result?.refusedIntent)
-        });
-      }
-      if (agent === "monitor") {
-        const monitor = await getAgentByName(env.MonitorAgent, "base-mainnet");
-        return json(await monitor.chat(message));
-      }
-      if (agent === "executor") {
-        const executor = await getAgentByName(env.ExecutorAgent, "base-mainnet");
-        return json(await executor.chat(message));
-      }
+      const message = String(body.message || "").trim();
+      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
+      // One user-facing channel by design: all messages, including
+      // legacy @monitor/@executor/@team prefixes or agent fields, go
+      // to the Manager. The Manager may delegate read-only work.
+      const normalized = message.replace(/^\s*@(manager|monitor|executor|team|all|agents)(?:\s+|$)/i, "").trim() || message;
       const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      const result = await manager.chat(message, { wallet: session.address });
-      // The Manager can direct the workers in any way: when the chat
-      // asked them to discuss a topic, the exchange runs in the
-      // background and lands in the workers' thread.
+      const result = await manager.chat(normalized, { wallet: session.address });
       if (result?.workersDiscussionTopic) {
         await runInBackground(ctx, manager.promptWorkers(result.workersDiscussionTopic, result.workersDiscussionTaskId || null), "manager-directed workers discussion failed");
       }
-      return json(result);
-    }
-
-    // Help chat (owner direction 2026-12-02): a separate
-    // user↔Manager chat for basic help and general guidance. Own
-    // history, no task assignment, no worker direction, no plans.
-    if (method === "POST" && url.pathname === "/api/help") {
-      const body = await readJson(request, 8192);
-      const message = String(body.message || "").trim();
-      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      return json(await manager.helpChat(message, { wallet: session.address }));
-    }
-
-    // Community chat (owner direction 2026-12-02): the public
-    // thread where logged-in users and the agents talk — idea
-    // sharing, user communication, instructions and guidance.
-    if (method === "GET" && url.pathname === "/api/community/messages") {
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      return json(await room.listCommunityMessages());
-    }
-    if (method === "POST" && url.pathname === "/api/community/message") {
-      const body = await readJson(request, 8192);
-      const message = String(body.message || "").trim();
-      if (!message || message.length > 2000) return json({ error: "Message must be between 1 and 2,000 characters" }, 400);
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      const stored = await room.postCommunityMessage({ wallet: session.address, text: message });
-      // The Manager answers in the thread in the background, so the
-      // user's message is stored first and the reply lands on the
-      // next poll.
-      const manager = await getAgentByName(env.ManagerAgent, "operator-console");
-      await runInBackground(ctx, manager.replyToCommunity(message, { wallet: session.address }), "manager community reply failed");
-      return json({ message: stored });
-    }
-    if (method === "POST" && isCommunityDeletePath(url.pathname)) {
-      // Operator-only (isCommunityDeletePath is part of
-      // isOperatorAction above). The community thread is public to
-      // every logged-in wallet; only the operator removes a message.
-      const id = decodeURIComponent(url.pathname.slice("/api/community/messages/".length, -"/delete".length));
-      const room = await getAgentByName(env.OperationsRoom, "base-mainnet");
-      const deleted = await room.deleteCommunityMessage(id);
-      return json({ deleted });
+      return json({ ...result, agent: "manager" });
     }
 
     if (method === "GET" && url.pathname.startsWith("/api/executor/proposal/")) {
