@@ -4689,22 +4689,6 @@ export class ManagerAgent extends Agent {
     // reports stay room-wide.
     const wallet = normalizeWallet(opts?.wallet);
 
-    // Keep durable strategic direction separately from the rolling chat
-    // transcript. This is memory, not model fine-tuning: future Manager
-    // turns and scheduled reasoning can consult the operator's guidance.
-    const guidanceSignal = /\b(focus|concentrate|prioriti[sz]e|investigate|explore|pursue|avoid|stop\s+(?:looking|pursuing|doing)|instead|my\s+(?:idea|view|hypothesis)|i\s+think\s+we\s+should|we\s+should|test|remember|from\s+now\s+on|going\s+forward|keep\s+an\s+eye|watch\s+for)\b/i.test(text);
-    if (guidanceSignal) {
-      const currentGuidance = Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [];
-      const normalizedGuidance = text.slice(0, 1200);
-      const duplicate = currentGuidance.some((item) => normalizeWallet(item?.wallet) === wallet && String(item?.text || "").toLowerCase() === normalizedGuidance.toLowerCase());
-      if (!duplicate) {
-        this.setState({
-          ...this.state,
-          operatorGuidance: [...currentGuidance, { at: isoNow(), wallet, text: normalizedGuidance }].slice(-100)
-        });
-      }
-    }
-
     // User-prompt guard (code path, not just the AI system prompt):
     // chat is conversation, never a command. Execution requests,
     // control changes, and secret requests get a deterministic
@@ -4721,6 +4705,22 @@ export class ManagerAgent extends Agent {
       await recordManagerMessage(this.env, "manager", "message", answer);
       await recordOpsEvent(this.env, "user", "message", text, { destination: "manager", refusedIntent: classification.intent });
       return { answer, agent: "manager", monitorStatus: "unknown", executorStatus: "unknown", refusedIntent: classification.intent };
+    }
+
+    // Keep durable strategic direction separately from the rolling chat
+    // transcript. This is memory, not model fine-tuning: future Manager
+    // turns and scheduled reasoning can consult the operator's guidance.
+    const guidanceSignal = /\b(focus|concentrate|prioriti[sz]e|investigate|explore|pursue|avoid|stop\s+(?:looking|pursuing|doing)|instead|my\s+(?:idea|view|hypothesis)|i\s+think\s+we\s+should|we\s+should|test|remember|from\s+now\s+on|going\s+forward|keep\s+an\s+eye|watch\s+for)\b/i.test(text);
+    if (guidanceSignal) {
+      const currentGuidance = Array.isArray(this.state.operatorGuidance) ? this.state.operatorGuidance : [];
+      const normalizedGuidance = text.slice(0, 1200);
+      const duplicate = currentGuidance.some((item) => normalizeWallet(item?.wallet) === wallet && String(item?.text || "").toLowerCase() === normalizedGuidance.toLowerCase());
+      if (!duplicate) {
+        this.setState({
+          ...this.state,
+          operatorGuidance: [...currentGuidance, { at: isoNow(), wallet, text: normalizedGuidance }].slice(-100)
+        });
+      }
     }
 
     const monitor = await getAgentByName(this.env.MonitorAgent, "base-mainnet");
