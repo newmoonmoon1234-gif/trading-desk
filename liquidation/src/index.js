@@ -910,7 +910,7 @@ async function handleApi(request, env, ctx) {
       const monitor = await getAgentByName(env.MonitorAgent, "base-mainnet");
       const executor = await getAgentByName(env.ExecutorAgent, "base-mainnet");
       const [managerState, monitorState, executorState, monitorChatHistory, executorChatHistory] = await Promise.all([
-        manager.getStatus(), monitor.getSnapshot(), executor.getStatus(),
+        manager.getStatus({ wallet: session.address }), monitor.getSnapshot(), executor.getStatus(),
         monitor.getChatHistory(), executor.getChatHistory()
       ]);
       const scannerRuntime = {
