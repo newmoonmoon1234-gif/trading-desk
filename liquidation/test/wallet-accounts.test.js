@@ -232,6 +232,7 @@ test("delete needs the exact phrase; after delete the account and Manager memory
   assert.equal(manager.state.chatHistoryByWallet[OPERATOR.toLowerCase()], undefined, "private Manager transcript is deleted");
   assert.equal(manager.state.operatorGuidance.length, 0, "saved strategy guidance is deleted");
   assert.equal((await room.getMcpCredential(OPERATOR)).active, false, "the wallet's MCP token is revoked");
+  assert.equal((await room.listManagerMessages()).messages.some((message) => message.wallet === OPERATOR.toLowerCase()), false, "wallet-scoped Manager room messages are deleted");
   // The old session is dead now: the session gate refuses it (401 —
   // the account is gone, so the session no longer resolves). The
   // proof the account is gone is the fresh reconnect below.
